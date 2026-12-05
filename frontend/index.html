@@ -1,0 +1,55 @@
+<!DOCTYPE html>
+<html lang="uz">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <title>JIS — Zavuch vazifalari</title>
+  <script src="https://telegram.org/js/telegram-web-app.js"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Quicksand:wght@500;600;700&family=Shojumaru&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <div id="splash"><img class="logo" src="assets/jis-logo.png" alt="JIS"><div class="spinner"></div></div>
+
+  <header>
+    <svg class="sakura" viewBox="0 0 400 160" preserveAspectRatio="xMidYMid slice" aria-hidden="true">
+      <defs>
+        <g id="fl">
+          <g fill="#E29A95">
+            <ellipse cx="0" cy="-7" rx="5" ry="7.5"/>
+            <ellipse cx="0" cy="-7" rx="5" ry="7.5" transform="rotate(72)"/>
+            <ellipse cx="0" cy="-7" rx="5" ry="7.5" transform="rotate(144)"/>
+            <ellipse cx="0" cy="-7" rx="5" ry="7.5" transform="rotate(216)"/>
+            <ellipse cx="0" cy="-7" rx="5" ry="7.5" transform="rotate(288)"/>
+          </g>
+          <circle r="2.6" fill="#C21E2D"/>
+        </g>
+      </defs>
+      <g fill="none" stroke="#E29A95" stroke-linecap="round">
+        <path d="M-10 150 C 60 120, 110 110, 160 80 S 260 30, 330 22 S 400 10, 420 4" stroke-width="7"/>
+        <path d="M160 80 C 175 55, 200 45, 230 40" stroke-width="4"/>
+        <path d="M95 112 C 90 90, 100 70, 120 58" stroke-width="3.5"/>
+        <path d="M260 38 C 275 55, 300 65, 330 64" stroke-width="3.5"/>
+        <path d="M330 22 C 345 35, 360 40, 385 40" stroke-width="2.5"/>
+        <path d="M40 132 C 30 115, 35 100, 50 90" stroke-width="3"/>
+      </g>
+      <use href="#fl" x="120" y="56"/><use href="#fl" x="232" y="38" transform="rotate(20 232 38)"/>
+      <use href="#fl" x="333" y="62"/><use href="#fl" x="385" y="38" transform="scale(1)"/>
+      <use href="#fl" x="50" y="88"/><use href="#fl" x="300" y="22"/><use href="#fl" x="180" y="96"/>
+      <use href="#fl" x="16" y="40" opacity=".6"/><use href="#fl" x="360" y="120" opacity=".6"/>
+      <use href="#fl" x="270" y="118" opacity=".5"/><use href="#fl" x="70" y="30" opacity=".5"/>
+    </svg>
+    <img class="logo" src="assets/jis-logo.png" alt="JIS">
+    <h1>Zavuch vazifalari</h1>
+    <div class="who" id="who"></div>
+  </header>
+
+  <nav class="tabs" id="tabs" hidden></nav>
+  <main id="app"></main>
+
+  <script src="config.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
