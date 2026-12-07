@@ -1,6 +1,6 @@
 const fs=require('fs'), crypto=require('crypto'), vm=require('vm');
 const dir=require('path').join(__dirname,'../backend/');
-const code=['Config','Dates','Sheets','Users','Report','Api','Bot','Reminders','Setup'].map(f=>fs.readFileSync(dir+f+'.gs','utf8')).join('\n');
+const code=['Config','I18n','Dates','Sheets','Users','Report','Api','Bot','Reminders','Setup'].map(f=>fs.readFileSync(dir+f+'.gs','utf8')).join('\n');
 const TOKEN='123:TESTTOKEN';
 const props={BOT_TOKEN:TOKEN,SPREADSHEET_ID:'x'};
 function fmt(d,tz,p){ // minimal formatter in tz
@@ -90,3 +90,29 @@ props.INVITES='{}'; vm.runInContext("botUsername_=function(){return 'testbot'}",
 const icode=R("createInvite_('Lola')"); ctx.__c=icode;
 ok(!!R("consumeInvite_(__c)"),'invite first use ok'); ok(!R("consumeInvite_(__c)"),'one-time invite second use fails');
 const vc=R("createInvite_('viewer')"); ctx.__c=vc; R("consumeInvite_(__c)");R("consumeInvite_(__c)");R("consumeInvite_(__c)"); ok(!R("consumeInvite_(__c)"),'viewer invite max 3 uses');
+// ---------------- i18n (uz/ru) ----------------
+const sentTg=[]; vm.runInContext("tg_=function(m,p){__sent.push([m,p]);return {ok:true,result:{}}}; activeUser_=function(){return null}; findUser_=function(){return null}; webAppUrl_=function(){return 'https://x/'}",Object.assign(ctx,{__sent:sentTg}));
+ok(R("T_('ru','hello',{name:'A',role:'B'})")==='Здравствуйте, <b>A</b>!\nВаша роль: B','T_ ru substitution');
+ok(R("T_('xx','menuBtn')")==='Vazifalar','T_ unknown lang -> uz');
+const uzK=Object.keys(R("TXT_.uz")), ruK=Object.keys(R("TXT_.ru"));
+ok(uzK.length===ruK.length && uzK.every(k=>ruK.includes(k)),'bot texts: uz/ru same keys');
+delete props.LANGS;
+ok(R("userLang_('77','ru-RU')")==='ru' && R("userLang_('77','en')")==='uz','userLang_ from Telegram language_code');
+R("setUserLang_('77','ru')"); ok(JSON.parse(props.LANGS)['77']==='ru' && R("userLang_('77','uz')")==='ru','setUserLang_ stored, overrides tg lang');
+ok(sentTg.some(x=>x[0]==='setChatMenuButton'&&x[1].chat_id===77&&x[1].menu_button.text==='Задачи'),'menu button localized per chat');
+sentTg.length=0; R("handleUpdate_({update_id:1,message:{from:{id:77},chat:{type:'private'},text:'/id'}})");
+ok(sentTg[0][1].text.indexOf('Ваш Telegram ID')===0,'/id answered in saved language (ru)');
+sentTg.length=0; R("handleUpdate_({update_id:2,message:{from:{id:78,language_code:'uz'},chat:{type:'private'},text:'/til'}})");
+ok(sentTg[0][1].reply_markup.inline_keyboard[0].length===2,'/til shows language buttons');
+sentTg.length=0; R("handleUpdate_({update_id:3,callback_query:{id:'c',from:{id:78},data:'lang:ru',message:{chat:{id:78},message_id:5}}})");
+ok(JSON.parse(props.LANGS)['78']==='ru' && sentTg.some(x=>x[0]==='editMessageText'&&/русский/.test(x[1].text)),'lang:ru callback switches language');
+// frontend dictionary parity
+const fctx={window:{},document:{documentElement:{}},localStorage:{getItem:()=>null,setItem:()=>{}}}; fctx.window.Telegram={WebApp:{initDataUnsafe:{user:{language_code:'ru'}}}};
+vm.createContext(fctx); vm.runInContext("var window=this.window,document=this.document,localStorage=this.localStorage;"+fs.readFileSync(__dirname+'/../frontend/i18n.js','utf8'),fctx);
+const I=fctx.window.I18N; ok(I.lang==='ru','frontend: Telegram ru -> ru');
+ok(I.srv("Kelajakdagi kunni belgilab bo'lmaydi")==='Нельзя отмечать будущий день' && I.srv('Xodim topilmadi: X')==='Сотрудник не найден: X','frontend: server messages translated');
+ok(I.label('2-chorak · 5-hafta')==='2-я четверть · 5-я неделя','frontend: quarter/week labels');
+I.set('uz',false); ok(I.t('done')==='Bajarildi' && I.srv('Dam olish kuni')==='Dam olish kuni','frontend: uz passthrough');
+const fu=Object.keys(I._dicts.uz),fr=Object.keys(I._dicts.ru); ok(fu.length>50 && fu.length===fr.length && fu.every(k=>fr.includes(k)),'frontend: uz/ru same keys ('+fu.length+')');
+const used=[...fs.readFileSync(__dirname+'/../frontend/app.js','utf8').matchAll(/\btx\('(\w+)'\)/g)].map(x=>x[1]);
+const missing=[...new Set(used)].filter(k=>!fu.includes(k)); ok(!missing.length,'frontend: all t() keys defined '+(missing.join(',')));

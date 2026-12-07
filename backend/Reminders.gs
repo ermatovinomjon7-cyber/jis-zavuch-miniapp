@@ -42,9 +42,9 @@ function markOnce_(key) {
 }
 
 function shortName_(t) { var n = t.name; return n.length > 48 ? n.slice(0, 46) + '…' : n; }
-function listTasks_(tasks, max) {
+function listTasks_(tasks, max, L) {
   var out = tasks.slice(0, max).map(function (t) { return '• №' + t.no + ' ' + esc_(shortName_(t)); });
-  if (tasks.length > max) out.push('… va yana ' + (tasks.length - max) + ' ta');
+  if (tasks.length > max) out.push(T_(L, 'andMore', { n: tasks.length - max }));
   return out.join('\n');
 }
 
@@ -66,26 +66,26 @@ function sendZavuchReminders_(kind, today) {
       try {
         var s = dayStatus_(u.employee, today);
         if (!s.school) return;
-        var text = '';
+        var L = userLang_(u.id), text = '';
         if (kind === 'morning') {
-          text = '🌸 <b>Xayrli tong, ' + esc_(u.name) + '!</b>\nBugungi vazifalaringiz: <b>' + s.total + ' ta</b>.';
+          text = T_(L, 'morning', { name: esc_(u.name), n: s.total });
           var gaps = earlierGaps_(u.employee, today);
           if (gaps.length) {
-            text += '\n\n⚠️ Oldingi kunlarda to\'liq bo\'lmaganlar:\n' + gaps.map(function (g) {
-              return '• ' + g.name + ' (' + fmtDM_(g.date) + '): ' + (g.empty ? g.empty + ' ta belgilanmagan' : '') +
-                     (g.empty && g.incomplete ? ', ' : '') + (g.incomplete ? g.incomplete + ' ta izohsiz' : '');
+            text += '\n\n' + T_(L, 'gapsTitle') + '\n' + gaps.map(function (g) {
+              return '• ' + T_(L, 'days')[isoWeekday_(g.date) - 1] + ' (' + fmtDM_(g.date) + '): ' + (g.empty ? T_(L, 'nUnmarked', { n: g.empty }) : '') +
+                     (g.empty && g.incomplete ? ', ' : '') + (g.incomplete ? T_(L, 'nNoNote', { n: g.incomplete }) : '');
             }).join('\n');
           }
         } else if (kind === 'midday') {
           if (!s.empty.length) return; // hammasi belgilangan — xabar yubormaymiz
-          text = '⏰ Bugun hali <b>' + s.empty.length + ' ta</b> vazifa belgilanmagan:\n' + listTasks_(s.empty, 8);
+          text = T_(L, 'midday', { n: s.empty.length }) + '\n' + listTasks_(s.empty, 8, L);
         } else {
           if (!s.empty.length && !s.incomplete.length) return;
-          text = '🌇 <b>Kun yakuni</b>';
-          if (s.empty.length) text += '\n\nBelgilanmagan (' + s.empty.length + '):\n' + listTasks_(s.empty, 8);
-          if (s.incomplete.length) text += '\n\nIzohsiz (' + s.incomplete.length + '):\n' + listTasks_(s.incomplete, 8);
+          text = T_(L, 'evening');
+          if (s.empty.length) text += '\n\n' + T_(L, 'unmarkedN', { n: s.empty.length }) + '\n' + listTasks_(s.empty, 8, L);
+          if (s.incomplete.length) text += '\n\n' + T_(L, 'noNoteN', { n: s.incomplete.length }) + '\n' + listTasks_(s.incomplete, 8, L);
         }
-        send_(u.id, text, openAppMarkup_('📋 Ilovani ochish'));
+        send_(u.id, text, openAppMarkup_(T_(L, 'openApp')));
       } catch (e) { console.error('reminder ' + u.id, e && e.stack || e); }
     });
 }
@@ -111,12 +111,12 @@ function weekCounts_(empKey, monday) {
   return sum;
 }
 
-function weekSection_(hs, emp, monday, uptoKey, title) {
+function weekSection_(hs, emp, monday, uptoKey, title, L) {
   var rows = hs.weeks.filter(function (w) { return w.monday === monday; });
   var p = rows.map(function (w) {
     var x = w.people[emp.fullName] || {};
-    return (rows.length > 1 ? w.quarter + ': ' : '') + 'shaxsiy ' + pct_(x.personal) + ', birgalikda ' + pct_(x.joint);
-  }).join('; ') || "ma'lumot yo'q";
+    return (rows.length > 1 ? qLabel_(w.quarter, L) + ': ' : '') + T_(L, 'personal') + ' ' + pct_(x.personal) + ', ' + T_(L, 'joint') + ' ' + pct_(x.joint);
+  }).join('; ') || T_(L, 'noData');
   var c = weekCounts_(emp.key, monday);
   var wk = readWeek_(emp.key, monday), unmarkedDays = 0, unmarkedCells = 0, fails = [];
   wk.days.forEach(function (d, i) {
@@ -130,37 +130,43 @@ function weekSection_(hs, emp, monday, uptoKey, title) {
     if (e) { unmarkedDays++; unmarkedCells += e; }
   });
   return { line: '<i>' + title + '</i>: ' + p + '\n   ✓' + c.done + ' ◯' + c.part + ' ✗' + c.fail +
-                  ' · belgilanmagan kunlar: ' + unmarkedDays + (unmarkedCells ? ' (' + unmarkedCells + ' katak)' : ''),
+                  ' · ' + T_(L, 'unmarkedDays', { n: unmarkedDays }) + (unmarkedCells ? T_(L, 'cells', { n: unmarkedCells }) : ''),
            fails: fails };
 }
 
-function buildWeeklyReport_(today) {
+function qLabel_(s, L) { return L === 'ru' ? String(s || '').replace(/(\d+)\s*-\s*chorak/gi, '$1-я четверть') : s; }
+
+function buildWeeklyReport_(today, L) {
   var hs = readHisobot_(), settings = getSettings_();
   var monday = mondayOf_(today), prevMonday = addDays_(monday, -7);
   var curQ = dayInfo_(today).quarter;
   var farqOf = function (m) { return hs.weeks.filter(function (w) { return w.monday === m; }).reduce(function (s, w) { return s + (w.farq || 0); }, 0); };
   var yesterday = addDays_(today, -1);
-  var parts = ['📊 <b>Haftalik hisobot</b> — ' + fmtDMY_(today)];
+  var parts = [T_(L, 'repTitle', { d: fmtDMY_(today) })];
   settings.employees.forEach(function (emp) {
-    var cur = weekSection_(hs, emp, monday, yesterday, 'Joriy hafta (' + fmtDM_(monday) + '–' + fmtDM_(yesterday) + ')');
-    var prev = weekSection_(hs, emp, prevMonday, addDays_(prevMonday, 4), "O'tgan hafta (" + fmtDM_(prevMonday) + '–' + fmtDM_(addDays_(prevMonday, 4)) + ')');
+    var cur = weekSection_(hs, emp, monday, yesterday, T_(L, 'curWeek', { a: fmtDM_(monday), b: fmtDM_(yesterday) }), L);
+    var prev = weekSection_(hs, emp, prevMonday, addDays_(prevMonday, 4), T_(L, 'prevWeek', { a: fmtDM_(prevMonday), b: fmtDM_(addDays_(prevMonday, 4)) }), L);
     var lines = ['\n👤 <b>' + esc_(emp.fullName) + '</b>', cur.line, prev.line];
     var qrow = hs.quarters.filter(function (q) { return q.quarter === curQ; })[0];
-    if (qrow && qrow.people[emp.fullName]) lines.push('📈 Chorak boshidan: <b>' + pct_(qrow.people[emp.fullName].total) + '</b>');
+    if (qrow && qrow.people[emp.fullName]) lines.push(T_(L, 'sinceQuarter', { p: pct_(qrow.people[emp.fullName].total) }));
     var low = (hs.tasks[emp.fullName] || []).filter(function (t) { return t.q[curQ] !== null && t.q[curQ] !== undefined; })
       .sort(function (a, b) { return a.q[curQ] - b.q[curQ]; }).slice(0, 3);
-    if (low.length) lines.push('🔻 Eng past: ' + low.map(function (t) { return '№' + t.no + ' ' + esc_(shortName_(t)) + ' — ' + pct_(t.q[curQ]); }).join('; '));
+    if (low.length) lines.push(T_(L, 'lowest') + low.map(function (t) { return '№' + t.no + ' ' + esc_(shortName_(t)) + ' — ' + pct_(t.q[curQ]); }).join('; '));
     var fails = cur.fails.concat(prev.fails).slice(0, 5);
-    if (fails.length) lines.push('✗ izohlari:\n' + fails.map(function (f) { return '   • ' + esc_(f.length > 90 ? f.slice(0, 88) + '…' : f); }).join('\n'));
+    if (fails.length) lines.push(T_(L, 'failNotes') + '\n' + fails.map(function (f) { return '   • ' + esc_(f.length > 90 ? f.slice(0, 88) + '…' : f); }).join('\n'));
     parts.push(lines.join('\n'));
   });
-  parts.push('\n📷 Kamera nazorati farqi: joriy hafta <b>' + farqOf(monday) + '</b> kun, o\'tgan hafta <b>' + farqOf(prevMonday) + '</b> kun.');
+  parts.push('\n' + T_(L, 'cameraLine', { a: farqOf(monday), b: farqOf(prevMonday) }));
   return parts.join('\n');
 }
 
 function sendWeeklyReport_(today) {
-  var text = buildWeeklyReport_(today || todayKey_());
+  var texts = {};
   viewers_().forEach(function (v) {
-    try { send_(v.id, text, openAppMarkup_('📊 Batafsil — Mini App\'da')); } catch (e) { console.error('report ' + v.id, e); }
+    try {
+      var L = userLang_(v.id);
+      if (!texts[L]) texts[L] = buildWeeklyReport_(today || todayKey_(), L);
+      send_(v.id, texts[L], openAppMarkup_(T_(L, 'openReport')));
+    } catch (e) { console.error('report ' + v.id, e); }
   });
 }

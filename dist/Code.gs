@@ -57,6 +57,130 @@ function requireProp_(key) {
 }
 function ss_() { return SpreadsheetApp.openById(requireProp_('SPREADSHEET_ID')); }
 
+// ===== I18n.gs =====
+/**
+ * Ikki til: o'zbekcha (uz) va русский (ru).
+ * Har bir foydalanuvchining tili Script Properties'dagi LANGS ({telegramId: 'uz'|'ru'}) da saqlanadi.
+ * Til ilovadagi UZ/RU tugmasi yoki botdagi /til buyrug'i bilan o'zgaradi. Saqlanmagan bo'lsa —
+ * Telegram tili (ru/uk/be/kk/ky → ru), aks holda o'zbekcha.
+ * Jadvaldagi ma'lumotlar (vazifa nomlari, ismlar, izohlar) tarjima qilinmaydi.
+ */
+
+var LANGS_ = ['uz', 'ru'];
+
+var TXT_ = {
+  uz: {
+    openApp: '📋 Ilovani ochish', openReport: "📊 Batafsil — Mini App'da", menuBtn: 'Vazifalar',
+    yourId: 'Sizning Telegram ID: <code>{id}</code>',
+    adminOnly: 'Bu buyruq faqat admin uchun.', adminOnlyShort: 'Faqat admin uchun',
+    usersTitle: '<b>Foydalanuvchilar</b>', noneYet: "Hali yo'q",
+    usersHint: "Rolni o'zgartirish yoki o'chirish — ilovadagi «Admin» bo'limida.",
+    pressToOpen: 'Ilovani ochish uchun quyidagi tugmani bosing.',
+    notAllowedStart: 'Sizga hali ruxsat berilmagan. /start bosing.',
+    adminRegistered: "✅ Siz <b>admin</b> sifatida ro'yxatdan o'tdingiz.\n\nTaklif havolalari: /havola\nFoydalanuvchilar: /foydalanuvchilar\nTil: /til",
+    hello: 'Assalomu alaykum, <b>{name}</b>!\nRolingiz: {role}',
+    joinedAdmin: "➕ <b>{name}</b>{uname} {role} sifatida qo'shildi.\nID: <code>{id}</code>",
+    welcome: "✅ Xush kelibsiz! Siz <b>{role}</b> sifatida ro'yxatdan o'tdingiz.",
+    badInvite: '⚠️ Bu havola yaroqsiz yoki allaqachon ishlatilgan.',
+    wasRejected: "Sizning so'rovingiz rad etilgan. Savol bo'lsa administratorga murojaat qiling.",
+    newRequest: "🆕 <b>Yangi so'rov</b>\nIsm: {name}\nUsername: {uname}\nID: <code>{id}</code>",
+    requestSent: "So'rovingiz administratorga yuborildi. Tasdiqlangach xabar olasiz.",
+    btnReject: '❌ Rad etish', userNotFound: 'Foydalanuvchi topilmadi',
+    rejectedYou: "Afsuski, so'rovingiz rad etildi.", rejectedRes: '❌ Rad etildi',
+    approvedRes: '✅ {role} sifatida tasdiqlandi', approvedYou: "✅ So'rovingiz tasdiqlandi! Rolingiz: <b>{role}</b>",
+    invCreated: 'Yangi havola yaratildi', invRevoked: 'Havola bekor qilindi',
+    invTitle: '🔗 <b>Taklif havolalari</b>\nHar bir havolani tegishli odamga yuboring.',
+    oneTime: 'bir martalik', usedOf: 'ishlatildi {u}/{m}', until: ', {d} gacha', noLink: "— faol havola yo'q",
+    btnRenew: '♻️ {k} — yangilash', btnRevoke: '🚫 bekor qilish',
+    role_zavuch: 'zavuch', role_viewer: 'Kuzatuvchi', role_admin: 'Admin', role_kutilmoqda: 'Kutilmoqda', 'role_rad etilgan': 'Rad etilgan',
+    chooseLang: 'Tilni tanlang / Выберите язык:', langSet: "✅ Til: O'zbekcha",
+    // eslatmalar
+    morning: '🌸 <b>Xayrli tong, {name}!</b>\nBugungi vazifalaringiz: <b>{n} ta</b>.',
+    gapsTitle: "⚠️ Oldingi kunlarda to'liq bo'lmaganlar:", nUnmarked: '{n} ta belgilanmagan', nNoNote: '{n} ta izohsiz',
+    midday: '⏰ Bugun hali <b>{n} ta</b> vazifa belgilanmagan:', evening: '🌇 <b>Kun yakuni</b>',
+    unmarkedN: 'Belgilanmagan ({n}):', noNoteN: 'Izohsiz ({n}):', andMore: '… va yana {n} ta',
+    // juma hisoboti
+    repTitle: '📊 <b>Haftalik hisobot</b> — {d}', curWeek: 'Joriy hafta ({a}–{b})', prevWeek: "O'tgan hafta ({a}–{b})",
+    personal: 'shaxsiy', joint: 'birgalikda', noData: "ma'lumot yo'q", unmarkedDays: 'belgilanmagan kunlar: {n}', cells: ' ({n} katak)',
+    sinceQuarter: '📈 Chorak boshidan: <b>{p}</b>', lowest: '🔻 Eng past: ', failNotes: '✗ izohlari:',
+    cameraLine: "📷 Kamera nazorati farqi: joriy hafta <b>{a}</b> kun, o'tgan hafta <b>{b}</b> kun.",
+    days: ['Dushanba', 'Seshanba', 'Chorshanba', 'Payshanba', 'Juma', 'Shanba', 'Yakshanba']
+  },
+  ru: {
+    openApp: '📋 Открыть приложение', openReport: '📊 Подробнее — в Mini App', menuBtn: 'Задачи',
+    yourId: 'Ваш Telegram ID: <code>{id}</code>',
+    adminOnly: 'Эта команда только для админа.', adminOnlyShort: 'Только для админа',
+    usersTitle: '<b>Пользователи</b>', noneYet: 'Пока нет',
+    usersHint: 'Изменить роль или удалить — в разделе «Админ» приложения.',
+    pressToOpen: 'Нажмите кнопку ниже, чтобы открыть приложение.',
+    notAllowedStart: 'У вас пока нет доступа. Нажмите /start.',
+    adminRegistered: '✅ Вы зарегистрированы как <b>админ</b>.\n\nСсылки-приглашения: /havola\nПользователи: /foydalanuvchilar\nЯзык: /til',
+    hello: 'Здравствуйте, <b>{name}</b>!\nВаша роль: {role}',
+    joinedAdmin: '➕ <b>{name}</b>{uname} добавлен(а) как {role}.\nID: <code>{id}</code>',
+    welcome: '✅ Добро пожаловать! Вы зарегистрированы как <b>{role}</b>.',
+    badInvite: '⚠️ Ссылка недействительна или уже использована.',
+    wasRejected: 'Ваш запрос отклонён. По вопросам обратитесь к администратору.',
+    newRequest: '🆕 <b>Новый запрос</b>\nИмя: {name}\nUsername: {uname}\nID: <code>{id}</code>',
+    requestSent: 'Ваш запрос отправлен администратору. После подтверждения вы получите сообщение.',
+    btnReject: '❌ Отклонить', userNotFound: 'Пользователь не найден',
+    rejectedYou: 'К сожалению, ваш запрос отклонён.', rejectedRes: '❌ Отклонено',
+    approvedRes: '✅ Подтверждено: {role}', approvedYou: '✅ Ваш запрос подтверждён! Ваша роль: <b>{role}</b>',
+    invCreated: 'Создана новая ссылка', invRevoked: 'Ссылка отменена',
+    invTitle: '🔗 <b>Ссылки-приглашения</b>\nОтправьте каждую ссылку нужному человеку.',
+    oneTime: 'одноразовая', usedOf: 'использовано {u}/{m}', until: ', до {d}', noLink: '— нет активной ссылки',
+    btnRenew: '♻️ {k} — обновить', btnRevoke: '🚫 отменить',
+    role_zavuch: 'завуч', role_viewer: 'Наблюдатель', role_admin: 'Админ', role_kutilmoqda: 'Ожидает', 'role_rad etilgan': 'Отклонён',
+    chooseLang: 'Tilni tanlang / Выберите язык:', langSet: '✅ Язык: русский',
+    morning: '🌸 <b>Доброе утро, {name}!</b>\nЗадач на сегодня: <b>{n}</b>.',
+    gapsTitle: '⚠️ Незавершённое за прошлые дни:', nUnmarked: 'не отмечено: {n}', nNoNote: 'без комментария: {n}',
+    midday: '⏰ Сегодня ещё не отмечено задач: <b>{n}</b>', evening: '🌇 <b>Итоги дня</b>',
+    unmarkedN: 'Не отмечено ({n}):', noNoteN: 'Без комментария ({n}):', andMore: '… и ещё {n}',
+    repTitle: '📊 <b>Еженедельный отчёт</b> — {d}', curWeek: 'Текущая неделя ({a}–{b})', prevWeek: 'Прошлая неделя ({a}–{b})',
+    personal: 'личные', joint: 'совместные', noData: 'нет данных', unmarkedDays: 'дней без отметок: {n}', cells: ' ({n} ячеек)',
+    sinceQuarter: '📈 С начала четверти: <b>{p}</b>', lowest: '🔻 Самые низкие: ', failNotes: 'Комментарии к ✗:',
+    cameraLine: '📷 Расхождение по камерам: текущая неделя <b>{a}</b> дн., прошлая неделя <b>{b}</b> дн.',
+    days: ['Понедельник', 'Вторник', 'Среда', 'Четверг', 'Пятница', 'Суббота', 'Воскресенье']
+  }
+};
+
+function normLang_(l) { return l === 'ru' ? 'ru' : 'uz'; }
+
+/** Matn: T_('ru', 'hello', {name: 'X'}) */
+function T_(lang, key, vars) {
+  var d = TXT_[normLang_(lang)], s = d[key] !== undefined ? d[key] : TXT_.uz[key];
+  if (s === undefined) return key;
+  if (vars && typeof s === 'string') s = s.replace(/\{(\w+)\}/g, function (m, k) { return vars[k] !== undefined ? vars[k] : m; });
+  return s;
+}
+
+function readLangs_() { try { return JSON.parse(prop_('LANGS', '{}')); } catch (e) { return {}; } }
+
+/** Saqlangan til; bo'lmasa Telegram language_code bo'yicha */
+function userLang_(id, tgLangCode) {
+  var l = readLangs_()[String(id)];
+  if (l) return normLang_(l);
+  return /^(ru|uk|be|kk|ky)/i.test(String(tgLangCode || '')) ? 'ru' : 'uz';
+}
+function storedLang_(id) { return readLangs_()[String(id)] || ''; }
+
+function setUserLang_(id, lang) {
+  lang = normLang_(lang);
+  var lock = LockService.getScriptLock(); lock.waitLock(20000);
+  try {
+    var m = readLangs_();
+    if (m[String(id)] === lang) return lang;
+    m[String(id)] = lang;
+    props_().setProperty('LANGS', JSON.stringify(m));
+  } finally { lock.releaseLock(); }
+  // Shu chat uchun menyu tugmasi matnini ham shu tilga o'tkazamiz
+  try { tg_('setChatMenuButton', { chat_id: Number(id), menu_button: { type: 'web_app', text: T_(lang, 'menuBtn'), web_app: { url: webAppUrl_() } } }); } catch (e) {}
+  return lang;
+}
+
+function langKeyboard_() {
+  return { inline_keyboard: [[{ text: "🇺🇿 O'zbekcha", callback_data: 'lang:uz' }, { text: '🇷🇺 Русский', callback_data: 'lang:ru' }]] };
+}
+
 // ===== Dates.gs =====
 /**
  * Sana yordamchilari. Barcha sanalar ichkarida 'yyyy-MM-dd' satr (key) ko'rinishida,
@@ -814,6 +938,10 @@ function api_(body) {
   var action = body.action;
 
   if (action === 'me') return me_(tg);
+  if (action === 'setLang') {
+    if (LANGS_.indexOf(body.lang) < 0) throw new Error("Noto'g'ri so'rov");
+    return { lang: setUserLang_(tg.id, body.lang) };
+  }
 
   var user = activeUser_(tg.id);
   if (!user) throw forbidden_('Sizga hali ruxsat berilmagan');
@@ -911,7 +1039,7 @@ function api_(body) {
 /** Ilova ochilganda: kim ekanligi va nima ko'rishi mumkinligi */
 function me_(tg) {
   var u = findUser_(tg.id);
-  var base = { id: tg.id, name: displayName_(tg), today: todayKey_() };
+  var base = { id: tg.id, name: displayName_(tg), today: todayKey_(), lang: storedLang_(tg.id) };
   if (!u || !u.active || [ROLE.ZAVUCH, ROLE.VIEWER, ROLE.ADMIN].indexOf(u.role) < 0) {
     base.status = u && u.role === ROLE.PENDING ? 'pending' : 'denied';
     return base;
@@ -972,7 +1100,7 @@ function botUsername_() {
 
 function webAppUrl_() { return requireProp_('WEBAPP_URL'); }
 function openAppMarkup_(text) {
-  return { inline_keyboard: [[{ text: text || '📋 Ilovani ochish', web_app: { url: webAppUrl_() } }]] };
+  return { inline_keyboard: [[{ text: text || T_('uz', 'openApp'), web_app: { url: webAppUrl_() } }]] };
 }
 function send_(chatId, text, markup) {
   var p = { chat_id: chatId, text: text, parse_mode: 'HTML', disable_web_page_preview: true };
@@ -981,16 +1109,21 @@ function send_(chatId, text, markup) {
 }
 function esc_(s) { return String(s || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'); }
 
-function roleLabel_(role, employee) {
+function roleLabel_(role, employee, lang) {
   if (role === ROLE.ZAVUCH) {
     var e = getSettings_().employees.filter(function (x) { return x.key === employee; })[0];
-    return e ? e.fullName + ' (zavuch)' : 'zavuch';
+    return e ? e.fullName + ' (' + T_(lang, 'role_zavuch') + ')' : T_(lang, 'role_zavuch');
   }
-  return { viewer: 'Kuzatuvchi', admin: 'Admin', kutilmoqda: 'Kutilmoqda', 'rad etilgan': 'Rad etilgan' }[role] || role;
+  var k = 'role_' + role;
+  return TXT_.uz[k] !== undefined ? T_(lang, k) : role;
 }
 
-function notifyAdmins_(text, markup) {
-  admins_().forEach(function (a) { send_(a.id, text, markup); });
+/** Har bir adminga o'z tilida: textFn(lang) → matn */
+function notifyAdmins_(textFn, markupFn) {
+  admins_().forEach(function (a) {
+    var l = userLang_(a.id);
+    send_(a.id, typeof textFn === 'function' ? textFn(l) : textFn, typeof markupFn === 'function' ? markupFn(l) : markupFn);
+  });
 }
 
 /* ------------------------------------------------------------------ */
@@ -1009,44 +1142,49 @@ function onMessage_(msg) {
   if (!msg.from || msg.chat.type !== 'private') return;
   var text = String(msg.text || '').trim();
   var from = msg.from, id = String(from.id);
+  var L = userLang_(id, from.language_code);
 
-  if (/^\/start\b/.test(text)) return onStart_(from, text.split(/\s+/)[1] || '');
-  if (/^\/id\b/.test(text)) return send_(id, 'Sizning Telegram ID: <code>' + id + '</code>');
+  if (/^\/start\b/.test(text)) return onStart_(from, text.split(/\s+/)[1] || '', L);
+  if (/^\/id\b/.test(text)) return send_(id, T_(L, 'yourId', { id: id }));
+  if (/^\/(til|lang|language|язык)\b/i.test(text)) return send_(id, T_(L, 'chooseLang'), langKeyboard_());
 
   var u = activeUser_(id);
   if (/^\/havola\b/.test(text)) {
-    if (!u || u.role !== ROLE.ADMIN) return send_(id, "Bu buyruq faqat admin uchun.");
+    if (!u || u.role !== ROLE.ADMIN) return send_(id, T_(L, 'adminOnly'));
     return sendInvites_(id, true);
   }
   if (/^\/foydalanuvchilar\b/.test(text)) {
-    if (!u || u.role !== ROLE.ADMIN) return send_(id, "Bu buyruq faqat admin uchun.");
+    if (!u || u.role !== ROLE.ADMIN) return send_(id, T_(L, 'adminOnly'));
     var lines = readUsers_().map(function (x) {
       return (x.active ? '🟢' : '⚪️') + ' ' + esc_(x.name) + (x.username ? ' @' + esc_(x.username) : '') +
-             ' — ' + esc_(roleLabel_(x.role, x.employee)) + ' (<code>' + x.id + '</code>)';
+             ' — ' + esc_(roleLabel_(x.role, x.employee, L)) + ' (<code>' + x.id + '</code>)';
     });
-    return send_(id, '<b>Foydalanuvchilar</b>\n' + (lines.join('\n') || "Hali yo'q") +
-                 "\n\nRolni o'zgartirish yoki o'chirish — ilovadagi «Admin» bo'limida.", openAppMarkup_());
+    return send_(id, T_(L, 'usersTitle') + '\n' + (lines.join('\n') || T_(L, 'noneYet')) +
+                 '\n\n' + T_(L, 'usersHint'), openAppMarkup_(T_(L, 'openApp')));
   }
-  if (u) return send_(id, 'Ilovani ochish uchun quyidagi tugmani bosing.', openAppMarkup_());
-  return send_(id, "Sizga hali ruxsat berilmagan. /start bosing.");
+  if (u) return send_(id, T_(L, 'pressToOpen'), openAppMarkup_(T_(L, 'openApp')));
+  return send_(id, T_(L, 'notAllowedStart'));
 }
 
-function onStart_(from, arg) {
+function onStart_(from, arg, L) {
   var id = String(from.id), name = displayName_(from), uname = from.username || '';
   var existing = findUser_(id);
+  // Birinchi marta: Telegram tilini eslab qolamiz
+  if (!storedLang_(id)) { try { setUserLang_(id, L); } catch (e) {} }
+  var open = openAppMarkup_(T_(L, 'openApp'));
 
   // 1) Admin boshlang'ich kodi (bir martalik)
   var setup = prop_('ADMIN_SETUP_CODE', '');
   if (arg && setup && arg === setup) {
     props_().deleteProperty('ADMIN_SETUP_CODE');
     upsertUser_(id, { name: name, username: uname, role: ROLE.ADMIN, employee: '', active: true });
-    return send_(id, '✅ Siz <b>admin</b> sifatida ro\'yxatdan o\'tdingiz.\n\nTaklif havolalari: /havola\nFoydalanuvchilar: /foydalanuvchilar', openAppMarkup_());
+    return send_(id, T_(L, 'adminRegistered'), open);
   }
 
   // Allaqachon faol foydalanuvchi
   var active = activeUser_(id);
   if (active) {
-    return send_(id, 'Assalomu alaykum, <b>' + esc_(active.name || name) + '</b>!\nRolingiz: ' + esc_(roleLabel_(active.role, active.employee)), openAppMarkup_());
+    return send_(id, T_(L, 'hello', { name: esc_(active.name || name), role: esc_(roleLabel_(active.role, active.employee, L)) }), open);
   }
 
   // 2) Taklif havolasi
@@ -1054,51 +1192,63 @@ function onStart_(from, arg) {
     var inv = consumeInvite_(arg);
     if (inv) {
       upsertUser_(id, { name: name, username: uname, role: inv.role, employee: inv.employee, active: true });
-      var label = roleLabel_(inv.role, inv.employee);
-      notifyAdmins_('➕ <b>' + esc_(name) + '</b>' + (uname ? ' (@' + esc_(uname) + ')' : '') + ' ' + esc_(label) + " sifatida qo'shildi.\nID: <code>" + id + '</code>');
-      return send_(id, "✅ Xush kelibsiz! Siz <b>" + esc_(label) + "</b> sifatida ro'yxatdan o'tdingiz.", openAppMarkup_());
+      notifyAdmins_(function (al) {
+        return T_(al, 'joinedAdmin', { name: esc_(name), uname: uname ? ' (@' + esc_(uname) + ')' : '', role: esc_(roleLabel_(inv.role, inv.employee, al)), id: id });
+      });
+      return send_(id, T_(L, 'welcome', { role: esc_(roleLabel_(inv.role, inv.employee, L)) }), open);
     }
-    send_(id, "⚠️ Bu havola yaroqsiz yoki allaqachon ishlatilgan.");
+    send_(id, T_(L, 'badInvite'));
   }
 
   // 3) Havolasiz — admin tasdiqlashi
-  if (existing && existing.role === ROLE.REJECTED) {
-    return send_(id, "Sizning so'rovingiz rad etilgan. Savol bo'lsa administratorga murojaat qiling.");
-  }
+  if (existing && existing.role === ROLE.REJECTED) return send_(id, T_(L, 'wasRejected'));
   if (!existing || existing.role !== ROLE.PENDING) {
     upsertUser_(id, { name: name, username: uname, role: ROLE.PENDING, employee: '', active: false });
-    notifyAdmins_('🆕 <b>Yangi so\'rov</b>\nIsm: ' + esc_(name) + '\nUsername: ' + (uname ? '@' + esc_(uname) : '—') + '\nID: <code>' + id + '</code>',
-                  approvalKeyboard_(id));
+    notifyAdmins_(function (al) {
+      return T_(al, 'newRequest', { name: esc_(name), uname: uname ? '@' + esc_(uname) : '—', id: id });
+    }, function (al) { return approvalKeyboard_(id, al); });
   }
-  return send_(id, "So'rovingiz administratorga yuborildi. Tasdiqlangach xabar olasiz.");
+  return send_(id, T_(L, 'requestSent'));
 }
 
-function approvalKeyboard_(id) {
+function approvalKeyboard_(id, L) {
   var row = getSettings_().employees.map(function (e) { return { text: e.key, callback_data: 'ap:' + id + ':' + e.key }; });
-  row.push({ text: 'Kuzatuvchi', callback_data: 'ap:' + id + ':viewer' });
-  return { inline_keyboard: [row, [{ text: '❌ Rad etish', callback_data: 'ap:' + id + ':reject' }]] };
+  row.push({ text: T_(L, 'role_viewer'), callback_data: 'ap:' + id + ':viewer' });
+  return { inline_keyboard: [row, [{ text: T_(L, 'btnReject'), callback_data: 'ap:' + id + ':reject' }]] };
 }
 
 function onCallback_(cq) {
-  var adminId = String(cq.from.id), data = String(cq.data || '');
-  var admin = activeUser_(adminId);
-  if (!admin || admin.role !== ROLE.ADMIN) { tg_('answerCallbackQuery', { callback_query_id: cq.id, text: "Faqat admin uchun" }); return; }
+  var fromId = String(cq.from.id), data = String(cq.data || '');
+
+  // Til tanlash — hamma uchun
+  var lm = data.match(/^lang:(uz|ru)$/);
+  if (lm) {
+    var nl = setUserLang_(fromId, lm[1]);
+    tg_('answerCallbackQuery', { callback_query_id: cq.id, text: T_(nl, 'langSet').replace(/<[^>]+>/g, '') });
+    var au = activeUser_(fromId);
+    if (cq.message) tg_('editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, text: T_(nl, 'langSet'), parse_mode: 'HTML',
+      reply_markup: au ? openAppMarkup_(T_(nl, 'openApp')) : undefined });
+    return;
+  }
+
+  var admin = activeUser_(fromId), L = userLang_(fromId, cq.from.language_code);
+  if (!admin || admin.role !== ROLE.ADMIN) { tg_('answerCallbackQuery', { callback_query_id: cq.id, text: T_(L, 'adminOnlyShort') }); return; }
 
   var m = data.match(/^ap:(\d+):(\w+)$/);
   if (m) {
     var uid = m[1], kind = m[2], target = findUser_(uid);
-    if (!target) { tg_('answerCallbackQuery', { callback_query_id: cq.id, text: 'Foydalanuvchi topilmadi' }); return; }
-    var result;
+    if (!target) { tg_('answerCallbackQuery', { callback_query_id: cq.id, text: T_(L, 'userNotFound') }); return; }
+    var UL = userLang_(uid), result;
     if (kind === 'reject') {
       upsertUser_(uid, { role: ROLE.REJECTED, employee: '', active: false });
-      send_(uid, "Afsuski, so'rovingiz rad etildi.");
-      result = '❌ Rad etildi';
+      send_(uid, T_(UL, 'rejectedYou'));
+      result = T_(L, 'rejectedRes');
     } else {
       var role = kind === 'viewer' ? ROLE.VIEWER : ROLE.ZAVUCH, emp = kind === 'viewer' ? '' : kind;
       if (role === ROLE.ZAVUCH) getEmployee_(emp); // mavjudligini tekshirish
       upsertUser_(uid, { role: role, employee: emp, active: true });
       notifyApproved_(uid, role, emp);
-      result = '✅ ' + roleLabel_(role, emp) + ' sifatida tasdiqlandi';
+      result = T_(L, 'approvedRes', { role: roleLabel_(role, emp, L) });
     }
     tg_('answerCallbackQuery', { callback_query_id: cq.id, text: result });
     if (cq.message) tg_('editMessageText', { chat_id: cq.message.chat.id, message_id: cq.message.message_id, parse_mode: 'HTML',
@@ -1108,28 +1258,31 @@ function onCallback_(cq) {
   var n = data.match(/^inv:(new|off):(\w+)$/);
   if (n) {
     if (n[1] === 'new') createInvite_(n[2]); else revokeInvite_(n[2]);
-    tg_('answerCallbackQuery', { callback_query_id: cq.id, text: n[1] === 'new' ? 'Yangi havola yaratildi' : 'Havola bekor qilindi' });
-    sendInvites_(adminId, false);
+    tg_('answerCallbackQuery', { callback_query_id: cq.id, text: T_(L, n[1] === 'new' ? 'invCreated' : 'invRevoked') });
+    sendInvites_(fromId, false);
   }
 }
 
 function notifyApproved_(uid, role, emp) {
-  send_(uid, "✅ So'rovingiz tasdiqlandi! Rolingiz: <b>" + esc_(roleLabel_(role, emp)) + '</b>', openAppMarkup_());
+  var L = userLang_(uid);
+  send_(uid, T_(L, 'approvedYou', { role: esc_(roleLabel_(role, emp, L)) }), openAppMarkup_(T_(L, 'openApp')));
 }
 
 /** Admin uchun taklif havolalari (yo'q bo'lsa yaratadi) */
 function sendInvites_(chatId, autoCreate) {
+  var L = userLang_(chatId);
   var list = listInvites_();
   if (autoCreate) { list.forEach(function (it) { if (!it.link) createInvite_(it.kind); }); list = listInvites_(); }
   var lines = list.map(function (it) {
-    var lim = it.maxUses === 1 ? 'bir martalik' : ('ishlatildi ' + it.uses + '/' + it.maxUses + (it.expires ? ', ' + it.expires + ' gacha' : ''));
-    return '<b>' + esc_(it.label) + '</b> (' + lim + '):\n' + (it.link ? esc_(it.link) : "— faol havola yo'q");
+    var lim = it.maxUses === 1 ? T_(L, 'oneTime') : T_(L, 'usedOf', { u: it.uses, m: it.maxUses }) + (it.expires ? T_(L, 'until', { d: it.expires }) : '');
+    var label = it.kind === 'viewer' ? T_(L, 'role_viewer') : it.label;
+    return '<b>' + esc_(label) + '</b> (' + lim + '):\n' + (it.link ? esc_(it.link) : T_(L, 'noLink'));
   });
   var kb = list.map(function (it) {
-    return [{ text: '♻️ ' + it.kind + ' — yangilash', callback_data: 'inv:new:' + it.kind },
-            { text: '🚫 bekor qilish', callback_data: 'inv:off:' + it.kind }];
+    return [{ text: T_(L, 'btnRenew', { k: it.kind }), callback_data: 'inv:new:' + it.kind },
+            { text: T_(L, 'btnRevoke'), callback_data: 'inv:off:' + it.kind }];
   });
-  send_(chatId, '🔗 <b>Taklif havolalari</b>\nHar bir havolani tegishli odamga yuboring.\n\n' + lines.join('\n\n'), { inline_keyboard: kb });
+  send_(chatId, T_(L, 'invTitle') + '\n\n' + lines.join('\n\n'), { inline_keyboard: kb });
 }
 
 // ===== Reminders.gs =====
@@ -1177,9 +1330,9 @@ function markOnce_(key) {
 }
 
 function shortName_(t) { var n = t.name; return n.length > 48 ? n.slice(0, 46) + '…' : n; }
-function listTasks_(tasks, max) {
+function listTasks_(tasks, max, L) {
   var out = tasks.slice(0, max).map(function (t) { return '• №' + t.no + ' ' + esc_(shortName_(t)); });
-  if (tasks.length > max) out.push('… va yana ' + (tasks.length - max) + ' ta');
+  if (tasks.length > max) out.push(T_(L, 'andMore', { n: tasks.length - max }));
   return out.join('\n');
 }
 
@@ -1201,26 +1354,26 @@ function sendZavuchReminders_(kind, today) {
       try {
         var s = dayStatus_(u.employee, today);
         if (!s.school) return;
-        var text = '';
+        var L = userLang_(u.id), text = '';
         if (kind === 'morning') {
-          text = '🌸 <b>Xayrli tong, ' + esc_(u.name) + '!</b>\nBugungi vazifalaringiz: <b>' + s.total + ' ta</b>.';
+          text = T_(L, 'morning', { name: esc_(u.name), n: s.total });
           var gaps = earlierGaps_(u.employee, today);
           if (gaps.length) {
-            text += '\n\n⚠️ Oldingi kunlarda to\'liq bo\'lmaganlar:\n' + gaps.map(function (g) {
-              return '• ' + g.name + ' (' + fmtDM_(g.date) + '): ' + (g.empty ? g.empty + ' ta belgilanmagan' : '') +
-                     (g.empty && g.incomplete ? ', ' : '') + (g.incomplete ? g.incomplete + ' ta izohsiz' : '');
+            text += '\n\n' + T_(L, 'gapsTitle') + '\n' + gaps.map(function (g) {
+              return '• ' + T_(L, 'days')[isoWeekday_(g.date) - 1] + ' (' + fmtDM_(g.date) + '): ' + (g.empty ? T_(L, 'nUnmarked', { n: g.empty }) : '') +
+                     (g.empty && g.incomplete ? ', ' : '') + (g.incomplete ? T_(L, 'nNoNote', { n: g.incomplete }) : '');
             }).join('\n');
           }
         } else if (kind === 'midday') {
           if (!s.empty.length) return; // hammasi belgilangan — xabar yubormaymiz
-          text = '⏰ Bugun hali <b>' + s.empty.length + ' ta</b> vazifa belgilanmagan:\n' + listTasks_(s.empty, 8);
+          text = T_(L, 'midday', { n: s.empty.length }) + '\n' + listTasks_(s.empty, 8, L);
         } else {
           if (!s.empty.length && !s.incomplete.length) return;
-          text = '🌇 <b>Kun yakuni</b>';
-          if (s.empty.length) text += '\n\nBelgilanmagan (' + s.empty.length + '):\n' + listTasks_(s.empty, 8);
-          if (s.incomplete.length) text += '\n\nIzohsiz (' + s.incomplete.length + '):\n' + listTasks_(s.incomplete, 8);
+          text = T_(L, 'evening');
+          if (s.empty.length) text += '\n\n' + T_(L, 'unmarkedN', { n: s.empty.length }) + '\n' + listTasks_(s.empty, 8, L);
+          if (s.incomplete.length) text += '\n\n' + T_(L, 'noNoteN', { n: s.incomplete.length }) + '\n' + listTasks_(s.incomplete, 8, L);
         }
-        send_(u.id, text, openAppMarkup_('📋 Ilovani ochish'));
+        send_(u.id, text, openAppMarkup_(T_(L, 'openApp')));
       } catch (e) { console.error('reminder ' + u.id, e && e.stack || e); }
     });
 }
@@ -1246,12 +1399,12 @@ function weekCounts_(empKey, monday) {
   return sum;
 }
 
-function weekSection_(hs, emp, monday, uptoKey, title) {
+function weekSection_(hs, emp, monday, uptoKey, title, L) {
   var rows = hs.weeks.filter(function (w) { return w.monday === monday; });
   var p = rows.map(function (w) {
     var x = w.people[emp.fullName] || {};
-    return (rows.length > 1 ? w.quarter + ': ' : '') + 'shaxsiy ' + pct_(x.personal) + ', birgalikda ' + pct_(x.joint);
-  }).join('; ') || "ma'lumot yo'q";
+    return (rows.length > 1 ? qLabel_(w.quarter, L) + ': ' : '') + T_(L, 'personal') + ' ' + pct_(x.personal) + ', ' + T_(L, 'joint') + ' ' + pct_(x.joint);
+  }).join('; ') || T_(L, 'noData');
   var c = weekCounts_(emp.key, monday);
   var wk = readWeek_(emp.key, monday), unmarkedDays = 0, unmarkedCells = 0, fails = [];
   wk.days.forEach(function (d, i) {
@@ -1265,38 +1418,44 @@ function weekSection_(hs, emp, monday, uptoKey, title) {
     if (e) { unmarkedDays++; unmarkedCells += e; }
   });
   return { line: '<i>' + title + '</i>: ' + p + '\n   ✓' + c.done + ' ◯' + c.part + ' ✗' + c.fail +
-                  ' · belgilanmagan kunlar: ' + unmarkedDays + (unmarkedCells ? ' (' + unmarkedCells + ' katak)' : ''),
+                  ' · ' + T_(L, 'unmarkedDays', { n: unmarkedDays }) + (unmarkedCells ? T_(L, 'cells', { n: unmarkedCells }) : ''),
            fails: fails };
 }
 
-function buildWeeklyReport_(today) {
+function qLabel_(s, L) { return L === 'ru' ? String(s || '').replace(/(\d+)\s*-\s*chorak/gi, '$1-я четверть') : s; }
+
+function buildWeeklyReport_(today, L) {
   var hs = readHisobot_(), settings = getSettings_();
   var monday = mondayOf_(today), prevMonday = addDays_(monday, -7);
   var curQ = dayInfo_(today).quarter;
   var farqOf = function (m) { return hs.weeks.filter(function (w) { return w.monday === m; }).reduce(function (s, w) { return s + (w.farq || 0); }, 0); };
   var yesterday = addDays_(today, -1);
-  var parts = ['📊 <b>Haftalik hisobot</b> — ' + fmtDMY_(today)];
+  var parts = [T_(L, 'repTitle', { d: fmtDMY_(today) })];
   settings.employees.forEach(function (emp) {
-    var cur = weekSection_(hs, emp, monday, yesterday, 'Joriy hafta (' + fmtDM_(monday) + '–' + fmtDM_(yesterday) + ')');
-    var prev = weekSection_(hs, emp, prevMonday, addDays_(prevMonday, 4), "O'tgan hafta (" + fmtDM_(prevMonday) + '–' + fmtDM_(addDays_(prevMonday, 4)) + ')');
+    var cur = weekSection_(hs, emp, monday, yesterday, T_(L, 'curWeek', { a: fmtDM_(monday), b: fmtDM_(yesterday) }), L);
+    var prev = weekSection_(hs, emp, prevMonday, addDays_(prevMonday, 4), T_(L, 'prevWeek', { a: fmtDM_(prevMonday), b: fmtDM_(addDays_(prevMonday, 4)) }), L);
     var lines = ['\n👤 <b>' + esc_(emp.fullName) + '</b>', cur.line, prev.line];
     var qrow = hs.quarters.filter(function (q) { return q.quarter === curQ; })[0];
-    if (qrow && qrow.people[emp.fullName]) lines.push('📈 Chorak boshidan: <b>' + pct_(qrow.people[emp.fullName].total) + '</b>');
+    if (qrow && qrow.people[emp.fullName]) lines.push(T_(L, 'sinceQuarter', { p: pct_(qrow.people[emp.fullName].total) }));
     var low = (hs.tasks[emp.fullName] || []).filter(function (t) { return t.q[curQ] !== null && t.q[curQ] !== undefined; })
       .sort(function (a, b) { return a.q[curQ] - b.q[curQ]; }).slice(0, 3);
-    if (low.length) lines.push('🔻 Eng past: ' + low.map(function (t) { return '№' + t.no + ' ' + esc_(shortName_(t)) + ' — ' + pct_(t.q[curQ]); }).join('; '));
+    if (low.length) lines.push(T_(L, 'lowest') + low.map(function (t) { return '№' + t.no + ' ' + esc_(shortName_(t)) + ' — ' + pct_(t.q[curQ]); }).join('; '));
     var fails = cur.fails.concat(prev.fails).slice(0, 5);
-    if (fails.length) lines.push('✗ izohlari:\n' + fails.map(function (f) { return '   • ' + esc_(f.length > 90 ? f.slice(0, 88) + '…' : f); }).join('\n'));
+    if (fails.length) lines.push(T_(L, 'failNotes') + '\n' + fails.map(function (f) { return '   • ' + esc_(f.length > 90 ? f.slice(0, 88) + '…' : f); }).join('\n'));
     parts.push(lines.join('\n'));
   });
-  parts.push('\n📷 Kamera nazorati farqi: joriy hafta <b>' + farqOf(monday) + '</b> kun, o\'tgan hafta <b>' + farqOf(prevMonday) + '</b> kun.');
+  parts.push('\n' + T_(L, 'cameraLine', { a: farqOf(monday), b: farqOf(prevMonday) }));
   return parts.join('\n');
 }
 
 function sendWeeklyReport_(today) {
-  var text = buildWeeklyReport_(today || todayKey_());
+  var texts = {};
   viewers_().forEach(function (v) {
-    try { send_(v.id, text, openAppMarkup_('📊 Batafsil — Mini App\'da')); } catch (e) { console.error('report ' + v.id, e); }
+    try {
+      var L = userLang_(v.id);
+      if (!texts[L]) texts[L] = buildWeeklyReport_(today || todayKey_(), L);
+      send_(v.id, texts[L], openAppMarkup_(T_(L, 'openReport')));
+    } catch (e) { console.error('report ' + v.id, e); }
   });
 }
 
@@ -1329,12 +1488,7 @@ function setup() {
 
   // Menyu tugmasi va buyruqlar
   tg_('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Vazifalar', web_app: { url: webAppUrl_() } } });
-  tg_('setMyCommands', { commands: [
-    { command: 'start', description: 'Boshlash / ilovani ochish' },
-    { command: 'id', description: 'Telegram ID ni bilish' },
-    { command: 'havola', description: 'Taklif havolalari (admin)' },
-    { command: 'foydalanuvchilar', description: "Foydalanuvchilar ro'yxati (admin)" }
-  ] });
+  setupCommands_();
   props_().deleteProperty('BOT_USERNAME');
   var uname = botUsername_();
 
@@ -1348,6 +1502,35 @@ function setup() {
   } else {
     Logger.log('Admin allaqachon mavjud.');
   }
+}
+
+/** Bot buyruqlari ikki tilda (Telegram tili ru bo'lsa — ruscha tavsiflar) */
+function setupCommands_() {
+  tg_('setMyCommands', { commands: [
+    { command: 'start', description: 'Boshlash / ilovani ochish' },
+    { command: 'til', description: 'Tilni tanlash / Выбор языка' },
+    { command: 'id', description: 'Telegram ID ni bilish' },
+    { command: 'havola', description: 'Taklif havolalari (admin)' },
+    { command: 'foydalanuvchilar', description: "Foydalanuvchilar ro'yxati (admin)" }
+  ] });
+  tg_('setMyCommands', { language_code: 'ru', commands: [
+    { command: 'start', description: 'Начать / открыть приложение' },
+    { command: 'til', description: 'Выбор языка / Tilni tanlash' },
+    { command: 'id', description: 'Узнать Telegram ID' },
+    { command: 'havola', description: 'Ссылки-приглашения (админ)' },
+    { command: 'foydalanuvchilar', description: 'Список пользователей (админ)' }
+  ] });
+  // Har bir foydalanuvchining menyu tugmasi — o'z tilida
+  var langs = readLangs_();
+  Object.keys(langs).forEach(function (id) {
+    if (langs[id] === 'ru') tg_('setChatMenuButton', { chat_id: Number(id), menu_button: { type: 'web_app', text: T_('ru', 'menuBtn'), web_app: { url: webAppUrl_() } } });
+  });
+}
+
+/** Ikki tilli versiyaga o'tgach bir marta ishga tushiring (setup() ni qayta ishlatish shart emas) */
+function updateLanguages() {
+  setupCommands_();
+  Logger.log("Buyruqlar ikki tilda o'rnatildi. Saqlangan tillar: " + JSON.stringify(readLangs_()));
 }
 
 function status() {
@@ -1376,6 +1559,8 @@ function testStructure() {
 
 /** Qo'lda sinash: juma hisobotini faqat o'zingizga (adminlarga) yuborish */
 function testWeeklyReportToAdmins() {
-  var text = buildWeeklyReport_(todayKey_());
-  admins_().forEach(function (a) { send_(a.id, text, openAppMarkup_('📊 Batafsil — Mini App\'da')); });
+  admins_().forEach(function (a) {
+    var L = userLang_(a.id);
+    send_(a.id, buildWeeklyReport_(todayKey_(), L), openAppMarkup_(T_(L, 'openReport')));
+  });
 }

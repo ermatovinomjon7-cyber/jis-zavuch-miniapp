@@ -36,6 +36,10 @@ function api_(body) {
   var action = body.action;
 
   if (action === 'me') return me_(tg);
+  if (action === 'setLang') {
+    if (LANGS_.indexOf(body.lang) < 0) throw new Error("Noto'g'ri so'rov");
+    return { lang: setUserLang_(tg.id, body.lang) };
+  }
 
   var user = activeUser_(tg.id);
   if (!user) throw forbidden_('Sizga hali ruxsat berilmagan');
@@ -133,7 +137,7 @@ function api_(body) {
 /** Ilova ochilganda: kim ekanligi va nima ko'rishi mumkinligi */
 function me_(tg) {
   var u = findUser_(tg.id);
-  var base = { id: tg.id, name: displayName_(tg), today: todayKey_() };
+  var base = { id: tg.id, name: displayName_(tg), today: todayKey_(), lang: storedLang_(tg.id) };
   if (!u || !u.active || [ROLE.ZAVUCH, ROLE.VIEWER, ROLE.ADMIN].indexOf(u.role) < 0) {
     base.status = u && u.role === ROLE.PENDING ? 'pending' : 'denied';
     return base;

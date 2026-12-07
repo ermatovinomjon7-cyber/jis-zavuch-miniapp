@@ -26,12 +26,7 @@ function setup() {
 
   // Menyu tugmasi va buyruqlar
   tg_('setChatMenuButton', { menu_button: { type: 'web_app', text: 'Vazifalar', web_app: { url: webAppUrl_() } } });
-  tg_('setMyCommands', { commands: [
-    { command: 'start', description: 'Boshlash / ilovani ochish' },
-    { command: 'id', description: 'Telegram ID ni bilish' },
-    { command: 'havola', description: 'Taklif havolalari (admin)' },
-    { command: 'foydalanuvchilar', description: "Foydalanuvchilar ro'yxati (admin)" }
-  ] });
+  setupCommands_();
   props_().deleteProperty('BOT_USERNAME');
   var uname = botUsername_();
 
@@ -45,6 +40,35 @@ function setup() {
   } else {
     Logger.log('Admin allaqachon mavjud.');
   }
+}
+
+/** Bot buyruqlari ikki tilda (Telegram tili ru bo'lsa — ruscha tavsiflar) */
+function setupCommands_() {
+  tg_('setMyCommands', { commands: [
+    { command: 'start', description: 'Boshlash / ilovani ochish' },
+    { command: 'til', description: 'Tilni tanlash / Выбор языка' },
+    { command: 'id', description: 'Telegram ID ni bilish' },
+    { command: 'havola', description: 'Taklif havolalari (admin)' },
+    { command: 'foydalanuvchilar', description: "Foydalanuvchilar ro'yxati (admin)" }
+  ] });
+  tg_('setMyCommands', { language_code: 'ru', commands: [
+    { command: 'start', description: 'Начать / открыть приложение' },
+    { command: 'til', description: 'Выбор языка / Tilni tanlash' },
+    { command: 'id', description: 'Узнать Telegram ID' },
+    { command: 'havola', description: 'Ссылки-приглашения (админ)' },
+    { command: 'foydalanuvchilar', description: 'Список пользователей (админ)' }
+  ] });
+  // Har bir foydalanuvchining menyu tugmasi — o'z tilida
+  var langs = readLangs_();
+  Object.keys(langs).forEach(function (id) {
+    if (langs[id] === 'ru') tg_('setChatMenuButton', { chat_id: Number(id), menu_button: { type: 'web_app', text: T_('ru', 'menuBtn'), web_app: { url: webAppUrl_() } } });
+  });
+}
+
+/** Ikki tilli versiyaga o'tgach bir marta ishga tushiring (setup() ni qayta ishlatish shart emas) */
+function updateLanguages() {
+  setupCommands_();
+  Logger.log("Buyruqlar ikki tilda o'rnatildi. Saqlangan tillar: " + JSON.stringify(readLangs_()));
 }
 
 function status() {
@@ -73,6 +97,8 @@ function testStructure() {
 
 /** Qo'lda sinash: juma hisobotini faqat o'zingizga (adminlarga) yuborish */
 function testWeeklyReportToAdmins() {
-  var text = buildWeeklyReport_(todayKey_());
-  admins_().forEach(function (a) { send_(a.id, text, openAppMarkup_('📊 Batafsil — Mini App\'da')); });
+  admins_().forEach(function (a) {
+    var L = userLang_(a.id);
+    send_(a.id, buildWeeklyReport_(todayKey_(), L), openAppMarkup_(T_(L, 'openReport')));
+  });
 }

@@ -112,6 +112,14 @@ Standart (Toshkent vaqti, faqat dars kunlari):
 O'zgartirish uchun Script Properties: `REMIND_TIMES` = `07:30,12:00,16:00`, `REPORT_TIME` = `10:00`,
 `REPORT_WEEKDAY` = `5` (1=Du … 5=Ju). Hisobotni hozir o'zingizga sinab ko'rish: `testWeeklyReportToAdmins` ni Run qiling.
 
+## 7a. Til (o'zbekcha / русский)
+- Ilova va bot ikki tilda ishlaydi. Har bir foydalanuvchi o'z tilini tanlaydi:
+  ilovada yuqori o'ng burchakdagi **RU / UZ** tugmasi yoki botda **/til** buyrug'i.
+- Tanlangan til saqlanadi (Script Properties → `LANGS`) va eslatmalar, juma hisoboti ham shu tilda keladi.
+- Til tanlanmagan bo'lsa — Telegram tili (rus tili bo'lsa русский), aks holda o'zbekcha.
+- Jadvaldagi ma'lumotlar (vazifa nomlari, ismlar, izohlar) tarjima qilinmaydi — Google Sheets'dagidek ko'rinadi.
+- Ikki tilli versiyaga yangilangach Apps Script'da bir marta `updateLanguages()` ni ishga tushiring.
+
 ## 8. Qoidalar (kodda va serverda tekshiriladi)
 
 - Ilova faqat belgi (D/F/H/J/L) va izoh (E/G/I/K/M) kataklariga, faqat vazifa qatorlariga yozadi.
