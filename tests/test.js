@@ -116,3 +116,10 @@ I.set('uz',false); ok(I.t('done')==='Bajarildi' && I.srv('Dam olish kuni')==='Da
 const fu=Object.keys(I._dicts.uz),fr=Object.keys(I._dicts.ru); ok(fu.length>50 && fu.length===fr.length && fu.every(k=>fr.includes(k)),'frontend: uz/ru same keys ('+fu.length+')');
 const used=[...fs.readFileSync(__dirname+'/../frontend/app.js','utf8').matchAll(/\btx\('(\w+)'\)/g)].map(x=>x[1]);
 const missing=[...new Set(used)].filter(k=>!fu.includes(k)); ok(!missing.length,'frontend: all t() keys defined '+(missing.join(',')));
+// bilingual task names
+ok(R("locName_('Ochiq darslarni tashkil qilish (Организация открытых уроков)','ru')")==='Организация открытых уроков','task name ru part');
+ok(R("locName_('Ochiq darslarni tashkil qilish (Организация открытых уроков)','uz')")==='Ochiq darslarni tashkil qilish','task name uz part');
+ok(R("locName_('Turli tanlovlar tashkil qilish (ijodiy)','ru')")==='Turli tanlovlar tashkil qilish (ijodiy)','latin parentheses kept');
+ok(R("locName_('Turli tanlovlar tashkil qilish (ijodiy) (Организация конкурсов (творческих))','ru')")==='Turli tanlovlar tashkil qilish (ijodiy) (Организация конкурсов (творческих))','nested parens: no crash, unchanged');
+ok(R("locName_('Tanlovlar (ijodiy) (Творческие конкурсы)','uz')")==='Tanlovlar (ijodiy)','uz keeps latin parens, drops ru');
+I.set('ru',false); ok(I.name('Durbin platformasi (Платформа Durbin)')==='Платформа Durbin','frontend name ru'); I.set('uz',false); ok(I.name('Durbin platformasi (Платформа Durbin)')==='Durbin platformasi','frontend name uz');

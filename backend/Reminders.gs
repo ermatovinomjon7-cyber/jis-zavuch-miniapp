@@ -41,9 +41,9 @@ function markOnce_(key) {
   } finally { lock.releaseLock(); }
 }
 
-function shortName_(t) { var n = t.name; return n.length > 48 ? n.slice(0, 46) + '…' : n; }
+function shortName_(t, L) { var n = locName_(t.name, L); return n.length > 48 ? n.slice(0, 46) + '…' : n; }
 function listTasks_(tasks, max, L) {
-  var out = tasks.slice(0, max).map(function (t) { return '• №' + t.no + ' ' + esc_(shortName_(t)); });
+  var out = tasks.slice(0, max).map(function (t) { return '• №' + t.no + ' ' + esc_(shortName_(t, L)); });
   if (tasks.length > max) out.push(T_(L, 'andMore', { n: tasks.length - max }));
   return out.join('\n');
 }
@@ -151,7 +151,7 @@ function buildWeeklyReport_(today, L) {
     if (qrow && qrow.people[emp.fullName]) lines.push(T_(L, 'sinceQuarter', { p: pct_(qrow.people[emp.fullName].total) }));
     var low = (hs.tasks[emp.fullName] || []).filter(function (t) { return t.q[curQ] !== null && t.q[curQ] !== undefined; })
       .sort(function (a, b) { return a.q[curQ] - b.q[curQ]; }).slice(0, 3);
-    if (low.length) lines.push(T_(L, 'lowest') + low.map(function (t) { return '№' + t.no + ' ' + esc_(shortName_(t)) + ' — ' + pct_(t.q[curQ]); }).join('; '));
+    if (low.length) lines.push(T_(L, 'lowest') + low.map(function (t) { return '№' + t.no + ' ' + esc_(shortName_(t, L)) + ' — ' + pct_(t.q[curQ]); }).join('; '));
     var fails = cur.fails.concat(prev.fails).slice(0, 5);
     if (fails.length) lines.push(T_(L, 'failNotes') + '\n' + fails.map(function (f) { return '   • ' + esc_(f.length > 90 ? f.slice(0, 88) + '…' : f); }).join('\n'));
     parts.push(lines.join('\n'));

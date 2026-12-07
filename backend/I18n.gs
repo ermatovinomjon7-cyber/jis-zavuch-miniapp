@@ -83,6 +83,14 @@ var TXT_ = {
   }
 };
 
+/** "O'zbekcha nom (Русское название)" → tanlangan tildagi qism (faqat kirillcha oxirgi qavs) */
+function locName_(s, lang) {
+  s = String(s == null ? '' : s);
+  var m = s.match(/^([\s\S]*?)\s*\(([^()]*[\u0400-\u04FF][^()]*)\)\s*$/);
+  if (!m || !m[1].trim()) return s;
+  return normLang_(lang) === 'ru' ? m[2].trim() : m[1].trim();
+}
+
 function normLang_(l) { return l === 'ru' ? 'ru' : 'uz'; }
 
 /** Matn: T_('ru', 'hello', {name: 'X'}) */

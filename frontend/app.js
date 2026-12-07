@@ -243,7 +243,7 @@
     var c = t.cells[di];
     var card = el('<div class="task ' + c.state + '"></div>');
     var partner = t.partner ? '<div class="partner">' + tx('partner') + ': ' + esc(t.partner) + '</div>' : '';
-    var html = '<div class="head"><div class="no">' + t.no + '</div><div class="name">' + esc(t.name) + partner + '</div><span class="bwrap">' + badge(c) + '</span></div>';
+    var html = '<div class="head"><div class="no">' + t.no + '</div><div class="name">' + esc(I.name(t.name)) + partner + '</div><span class="bwrap">' + badge(c) + '</span></div>';
     if (c.editable) {
       var on = function (v) { return (v === 'none' ? c.noTask : c.mark === v) ? ' on' : ''; };
       html += '<div class="marks">' +
@@ -426,7 +426,7 @@
     var html = '<table><tr><th>№</th><th class="l">' + tx('task') + '</th>' + qKeys.map(function (q) { return '<th>' + esc(I.lang === 'uz' ? q.replace('-chorak', '-ch') : q.replace(/(\d+)-chorak/, '$1-я ч.')) + '</th>'; }).join('') + '<th>' + tx('year') + '</th><th>✓</th><th>◯</th><th>✗</th></tr>';
     list.forEach(function (t) {
       var low = sortKey(t) < 9 && lowN < 3; if (low) lowN++;
-      html += '<tr class="' + (low ? 'low' : '') + '"><td>' + t.no + '</td><td class="l">' + esc(t.name) + (t.type === 'Birgalikda' ? ' <small>(' + tx('jointMark') + ')</small>' : '') + '</td>' +
+      html += '<tr class="' + (low ? 'low' : '') + '"><td>' + t.no + '</td><td class="l">' + esc(I.name(t.name)) + (t.type === 'Birgalikda' ? ' <small>(' + tx('jointMark') + ')</small>' : '') + '</td>' +
         qKeys.map(function (q) { return '<td class="pct ' + pctCls(t.q[q]) + '">' + pct(t.q[q]) + '</td>'; }).join('') +
         '<td class="pct ' + pctCls(t.year) + '">' + pct(t.year) + '</td><td>' + (t.done || 0) + '</td><td>' + (t.part || 0) + '</td><td>' + (t.fail || 0) + '</td></tr>';
     });
@@ -470,7 +470,7 @@
     loadReport(true).then(function (r) {
       if (S.tab !== 'camera') return;
       var c = r.camera || {};
-      var html = '<h2 class="section">' + tx('cameraDiff') + '</h2><div class="card"><h3>' + esc(c.task || '') + '</h3>';
+      var html = '<h2 class="section">' + tx('cameraDiff') + '</h2><div class="card"><h3>' + esc(I.name(c.task || '')) + '</h3>';
       if (!c.items || !c.items.length) html += '<div class="notice">' + tx('noMismatch') + '</div>';
       else {
         html += '<table><tr><th class="l">' + tx('date') + '</th><th>' + esc((c.a || '').split(' ')[0]) + '</th><th>' + esc((c.b || '').split(' ')[0]) + '</th></tr>' +

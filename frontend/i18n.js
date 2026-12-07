@@ -148,6 +148,14 @@
       if (i > 0 && SRV_RU[msg.slice(0, i)]) return SRV_RU[msg.slice(0, i)] + msg.slice(i);
       return msg;
     },
+    /** Jadvaldagi vazifa nomi: "O'zbekcha nom (Русское название)" → tanlangan tildagi qismi.
+     *  Faqat oxirgi, kirill harflari bor qavs hisobga olinadi; "(ijodiy)" kabi lotincha qavslar saqlanadi. */
+    name: function (s) {
+      s = String(s == null ? '' : s);
+      var m = s.match(/^([\s\S]*?)\s*\(([^()]*[\u0400-\u04FF][^()]*)\)\s*$/);
+      if (!m || !m[1].trim()) return s;
+      return lang === 'ru' ? m[2].trim() : m[1].trim();
+    },
     /** Jadvaldan keladigan "2-chorak", "3-hafta" kabi yorliqlar */
     label: function (s) {
       s = String(s == null ? '' : s);
