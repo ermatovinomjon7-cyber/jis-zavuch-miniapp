@@ -12,6 +12,9 @@ function tick() {
   var today = todayKey_(), now = nowHM_();
   var info = dayInfo_(today);
   if (!info.school) return;
+  if (markOnce_('fill_' + today)) {
+    try { fillMonthlyNoTask_(today, today); } catch (e) { console.error('fillMonthly', e && e.stack || e); }
+  }
   var times = prop_('REMIND_TIMES', '07:30,12:00,16:00').split(',').map(function (s) { return s.trim(); });
   times.forEach(function (t, i) {
     if (due_(now, t) && markOnce_('rem_' + today + '_' + t)) {
@@ -54,7 +57,7 @@ function earlierGaps_(empKey, today) {
   wk.days.forEach(function (d, i) {
     if (!d.school || d.date >= today) return;
     var empty = 0, inc = 0;
-    wk.tasks.forEach(function (t) { var c = t.cells[i]; if (!c) return; if (c.state === 'empty') empty++; else if (c.state === 'incomplete') inc++; });
+    wk.tasks.forEach(function (t) { var c = t.cells[i]; if (!c || t.monthly) return; if (c.state === 'empty') empty++; else if (c.state === 'incomplete') inc++; });
     if (empty || inc) out.push({ date: d.date, name: d.name, empty: empty, incomplete: inc });
   });
   return out;
@@ -76,6 +79,8 @@ function sendZavuchReminders_(kind, today) {
                      (g.empty && g.incomplete ? ', ' : '') + (g.incomplete ? T_(L, 'nNoNote', { n: g.incomplete }) : '');
             }).join('\n');
           }
+          var mrem = monthlyReminder_(u.employee, today, L);
+          if (mrem) text += '\n\n' + mrem;
         } else if (kind === 'midday') {
           if (!s.empty.length) return; // hammasi belgilangan — xabar yubormaymiz
           text = T_(L, 'midday', { n: s.empty.length }) + '\n' + listTasks_(s.empty, 8, L);
@@ -124,7 +129,7 @@ function weekSection_(hs, emp, monday, uptoKey, title, L) {
     var e = 0;
     wk.tasks.forEach(function (t) {
       var cell = t.cells[i]; if (!cell) return;
-      if (cell.state === 'empty') e++;
+      if (cell.state === 'empty' && !t.monthly) e++;
       if (cell.mark === MARK.FAIL && cell.text) fails.push('№' + t.no + ' (' + fmtDM_(d.date) + '): ' + cell.text);
     });
     if (e) { unmarkedDays++; unmarkedCells += e; }

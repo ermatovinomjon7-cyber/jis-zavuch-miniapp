@@ -62,6 +62,13 @@ function api_(body) {
         if (user.role === ROLE.ZAVUCH && user.employee === 'Direktor' && !t.joint) t.hidden = true;
       });
       if (user.role === ROLE.ZAVUCH && user.employee === 'Direktor') wk.tasks = wk.tasks.filter(function (t) { return !t.hidden; });
+      // Oylik vazifalar: oyda bir marta belgilanadi (kundalik ro'yxatda ko'rsatilmaydi)
+      var visible = {}; wk.tasks.forEach(function (t) { visible[t.no] = true; });
+      wk.monthly = readMonthly_(empKey, date).filter(function (m) { return visible[m.no]; });
+      wk.monthly.forEach(function (m) {
+        var ce = canEditMonthly_(user, empKey, m.date || date, m);
+        m.editable = ce.ok; if (!ce.ok) m.lock = ce.reason;
+      });
       wk.today = todayKey_();
       return wk;
     }
@@ -81,6 +88,15 @@ function api_(body) {
       var st = writeCell_(user, emp, body.date, taskNo, op);
       invalidateReportCache_();
       return st;
+    }
+
+    case 'mMark':
+    case 'mNote': {
+      var memp = user.role === ROLE.ADMIN || user.employee === 'Direktor' ? body.employee : user.employee;
+      if (!memp) throw new Error('Xodim ko\'rsatilmagan');
+      if (!isKey_(body.date)) throw new Error("Sana noto'g'ri");
+      return writeMonthly_(user, memp, body.date, parseInt(body.taskNo, 10),
+        action === 'mMark' ? { type: 'mark', value: String(body.value || '') } : { type: 'note', text: String(body.text || '') });
     }
 
     case 'report': {
@@ -163,7 +179,7 @@ function dayStatus_(empKey, dateKey) {
   var res = { school: d < 5 && !!wk.days[d] && wk.days[d].school, total: 0, empty: [], incomplete: [] };
   if (!res.school) return res;
   wk.tasks.forEach(function (t) {
-    var c = t.cells[d]; if (!c) return;
+    var c = t.cells[d]; if (!c || t.monthly) return;
     res.total++;
     if (c.state === 'empty') res.empty.push(t);
     else if (c.state === 'incomplete') res.incomplete.push(t);
