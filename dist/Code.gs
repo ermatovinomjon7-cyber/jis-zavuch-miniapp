@@ -55,7 +55,9 @@ function requireProp_(key) {
   if (!v) throw new Error('Script Property yo\'q: ' + key);
   return v;
 }
-function ss_() { return SpreadsheetApp.openById(requireProp_('SPREADSHEET_ID')); }
+var SS_ID_OVERRIDE_ = null; // faqat muharrirdagi sinov funksiyalari uchun (masalan, TEST nusxada sinash)
+function ssId_() { return SS_ID_OVERRIDE_ || requireProp_('SPREADSHEET_ID'); }
+function ss_() { return SpreadsheetApp.openById(ssId_()); }
 
 // ===== I18n.gs =====
 /**
@@ -98,6 +100,7 @@ var TXT_ = {
     morning: '🌸 <b>Xayrli tong, {name}!</b>\nBugungi vazifalaringiz: <b>{n} ta</b>.',
     gapsTitle: "⚠️ Oldingi kunlarda to'liq bo'lmaganlar:", nUnmarked: '{n} ta belgilanmagan', nNoNote: '{n} ta izohsiz',
     midday: '⏰ Bugun hali <b>{n} ta</b> vazifa belgilanmagan:', evening: '🌇 <b>Kun yakuni</b>',
+    monthlyLeft: "📅 Oy tugashiga <b>{n} ta</b> ish kuni qoldi. Bu oy hali belgilanmagan oylik vazifalar:",
     unmarkedN: 'Belgilanmagan ({n}):', noNoteN: 'Izohsiz ({n}):', andMore: '… va yana {n} ta',
     // juma hisoboti
     repTitle: '📊 <b>Haftalik hisobot</b> — {d}', curWeek: 'Joriy hafta ({a}–{b})', prevWeek: "O'tgan hafta ({a}–{b})",
@@ -134,6 +137,7 @@ var TXT_ = {
     morning: '🌸 <b>Доброе утро, {name}!</b>\nЗадач на сегодня: <b>{n}</b>.',
     gapsTitle: '⚠️ Незавершённое за прошлые дни:', nUnmarked: 'не отмечено: {n}', nNoNote: 'без комментария: {n}',
     midday: '⏰ Сегодня ещё не отмечено задач: <b>{n}</b>', evening: '🌇 <b>Итоги дня</b>',
+    monthlyLeft: '📅 До конца месяца осталось рабочих дней: <b>{n}</b>. Ежемесячные задачи, ещё не отмеченные в этом месяце:',
     unmarkedN: 'Не отмечено ({n}):', noNoteN: 'Без комментария ({n}):', andMore: '… и ещё {n}',
     repTitle: '📊 <b>Еженедельный отчёт</b> — {d}', curWeek: 'Текущая неделя ({a}–{b})', prevWeek: 'Прошлая неделя ({a}–{b})',
     personal: 'личные', joint: 'совместные', noData: 'нет данных', unmarkedDays: 'дней без отметок: {n}', cells: ' ({n} ячеек)',
@@ -238,7 +242,7 @@ function cacheGetJSON_(k) { var v = cache_().get(k); return v ? JSON.parse(v) : 
 function cachePutJSON_(k, obj, ttl) {
   try { cache_().put(k, JSON.stringify(obj), ttl); } catch (e) { /* 100KB dan katta bo'lsa keshlanmaydi */ }
 }
-function cacheKeySuffix_() { return prop_('SPREADSHEET_ID', '').slice(-10); }
+function cacheKeySuffix_() { return (SS_ID_OVERRIDE_ || prop_('SPREADSHEET_ID', '')).slice(-10); }
 
 /* ------------------------------------------------------------------ */
 /* Sozlamalar                                                          */
@@ -248,14 +252,14 @@ function cacheKeySuffix_() { return prop_('SPREADSHEET_ID', '').slice(-10); }
  * @return {{quarters: Array, employees: Array}}
  *  quarters:  [{name:'2-chorak', n:2, start:'2026-11-12', end:'2026-12-25'}]
  *  employees: [{key:'Lola', fullName:'Lola Kadirova', personalCount:20,
- *               tasks:[{no:1, name:'…', joint:false, partner:''}]}]
+ *               tasks:[{no:1, name:'…', joint:false, partner:'', monthly:false}]}]
  */
 function getSettings_(force) {
   var ck = 'settings_' + cacheKeySuffix_();
   if (!force) { var c = cacheGetJSON_(ck); if (c) return c; }
   var sh = ss_().getSheetByName(SHEET_SETTINGS);
   if (!sh) throw new Error("'" + SHEET_SETTINGS + "' varag'i topilmadi");
-  var v = sh.getRange(1, 1, sh.getLastRow(), 4).getDisplayValues();
+  var v = sh.getRange(1, 1, sh.getLastRow(), 5).getDisplayValues();
   var quarters = [], employees = [];
   for (var r = 0; r < v.length; r++) {
     var a = String(v[r][0]).trim();
@@ -277,7 +281,8 @@ function getSettings_(force) {
         if (!no || String(v[t][0]).trim() !== String(no)) break;
         emp.tasks.push({ no: no, name: String(v[t][1]).trim(),
                          joint: /^birgalik/i.test(String(v[t][2]).trim()),
-                         partner: String(v[t][3] || '').trim() });
+                         partner: String(v[t][3] || '').trim(),
+                         monthly: /oylik/i.test(String(v[t][4] || '')) }); // E ustuni: "Oylik" — oyda bir marta
       }
       employees.push(emp);
     }
@@ -454,7 +459,7 @@ function readWeek_(empKey, anchorKey) {
     });
   });
   var tasks = emp.tasks.map(function (t) {
-    return { no: t.no, name: t.name, joint: t.joint, partner: t.partner,
+    return { no: t.no, name: t.name, joint: t.joint, partner: t.partner, monthly: !!t.monthly,
              cells: days.map(function (day, d) { return day.school ? ((cells[t.no] || {})[d] || cellState_('', '')) : null; }) };
   });
   return { employee: emp.key, fullName: emp.fullName, monday: monday, days: days, tasks: tasks };
@@ -542,6 +547,192 @@ function logChange_(user, sheetName, a1, oldV, newV) {
 function asText_(v) {
   var s = String(v === undefined || v === null ? '' : v);
   return (/^[=+\-@]/.test(s) || /^\d+$/.test(s)) ? "'" + s : s;
+}
+
+// ===== Monthly.gs =====
+/**
+ * Oylik vazifalar — oyda bir marta "Bajarildi" (✓) yoki "Bajarilmadi" (✗) deb belgilanadi.
+ *
+ * Qaysi vazifa oylik: Sozlamalar varag'ining E ustunida (vazifa qatorida) "Oylik" deb yozilgan.
+ * Jadvalda:
+ *  - natija belgilangan KUNNING katagiga yoziladi (belgi + izoh);
+ *  - oyning boshqa dars kunlarida shu vazifa katagida "Vazifa yo'q:" turadi (foizga ta'sir qilmaydi).
+ *    Bo'sh kataklarni setupMonthly() bir marta to'ldiradi, tick() esa har kuni bugungi katakni tekshiradi.
+ * Oy ichida qayta o'zgartirilsa — o'sha belgilangan kunning katagi o'zgaradi (yangi kunga ko'chmaydi).
+ */
+
+var MONTHLY_MARKS = [MARK.DONE, MARK.FAIL];
+
+function monthOf_(key) { return String(key).slice(0, 7); }
+function monthEnd_(key) {
+  var p = monthOf_(key).split('-');
+  return utcToKey_(new Date(Date.UTC(+p[0], +p[1], 0, 12)));
+}
+
+/** Oy ichidagi dars kunlari soni: fromKey..oy oxiri (ikkalasi ham kiradi) */
+function schoolDaysLeftInMonth_(fromKey) {
+  var end = monthEnd_(fromKey), n = 0;
+  for (var d = fromKey; d <= end; d = addDays_(d, 1)) if (dayInfo_(d).school) n++;
+  return n;
+}
+
+/**
+ * Xodimning oylik vazifalari va shu oydagi holati.
+ * @return [{no, name, joint, partner, monthly:true, date: 'yyyy-MM-dd'|null, mark, text}]
+ *  date — oy ichida belgi (✓/◯/✗) qo'yilgan eng oxirgi kun; belgilanmagan bo'lsa null.
+ */
+function readMonthly_(empKey, anyKey) {
+  var tasks = getEmployee_(empKey).tasks.filter(function (t) { return t.monthly; });
+  if (!tasks.length) return [];
+  var m = monthOf_(anyKey), found = {};
+  getSettings_().quarters.forEach(function (q) {
+    if (!q.start || !q.end || monthOf_(q.end) < m || monthOf_(q.start) > m) return;
+    var name = sheetNameFor_(empKey, q.name), map = getSheetMap_(name);
+    if (!map) return;
+    var sh = null;
+    map.forEach(function (b) {
+      var idx = [];
+      b.days.forEach(function (d, i) { if (d && monthOf_(d) === m && d >= q.start && d <= q.end) idx.push(i); });
+      if (!idx.length || !b.firstRow) return;
+      sh = sh || ss_().getSheetByName(name);
+      var vals = sh.getRange(b.firstRow, 1, b.lastRow - b.firstRow + 1, 13).getDisplayValues();
+      tasks.forEach(function (t) {
+        var r = b.tasks[t.no]; if (!r) return;
+        var row = vals[r - b.firstRow];
+        if (String(row[1]).trim() !== String(t.no)) return;
+        idx.forEach(function (i) {
+          var st = cellState_(row[DAY_COLS[i].mark - 1], row[DAY_COLS[i].note - 1]);
+          if (st.mark && (!found[t.no] || b.days[i] > found[t.no].date)) found[t.no] = { date: b.days[i], st: st };
+        });
+      });
+    });
+  });
+  return tasks.map(function (t) {
+    var f = found[t.no];
+    return { no: t.no, name: t.name, joint: t.joint, partner: t.partner, monthly: true,
+             date: f ? f.date : null, mark: f ? f.st.mark : '', text: f ? f.st.text : '' };
+  });
+}
+
+/** Oylik vazifani tahrirlash huquqi: zavuch — faqat o'zinikini, joriy oy ichida; admin — istalgan kun */
+function canEditMonthly_(user, empKey, dateKey, task) {
+  if (!user) return { ok: false, reason: "Ruxsat yo'q" };
+  var info = dayInfo_(dateKey);
+  if (!info.school) return { ok: false, reason: info.reason };
+  var today = todayKey_();
+  if (dateKey > today) return { ok: false, reason: "Kelajakdagi kunni belgilab bo'lmaydi" };
+  if (user.role === ROLE.ADMIN) return { ok: true, reason: '' };
+  if (user.role !== ROLE.ZAVUCH) return { ok: false, reason: "Faqat ko'rish uchun" };
+  var own = user.employee === empKey;
+  var jointDelegate = prop_('DIRECTOR_JOINT_EDIT', '') === '1' && user.employee === 'Direktor' && task && task.joint;
+  if (!own && !jointDelegate) return { ok: false, reason: 'Bu sizning vazifangiz emas' };
+  if (monthOf_(dateKey) !== monthOf_(today)) return { ok: false, reason: "O'tgan oy — faqat admin o'zgartira oladi" };
+  return { ok: true, reason: '' };
+}
+
+/**
+ * Oylik vazifani belgilash yoki izoh yozish.
+ * dateKey — ilovada tanlangan kun. Shu oyda allaqachon belgilangan bo'lsa, o'sha kun katagi o'zgaradi.
+ * op: {type:'mark', value:'✓'|'✗'|''} ('' — belgini olib tashlash, katak yana "Vazifa yo'q" bo'ladi)
+ *     {type:'note', text}
+ */
+function writeMonthly_(user, empKey, dateKey, taskNo, op) {
+  var task = getEmployee_(empKey).tasks.filter(function (t) { return t.no === taskNo; })[0];
+  if (!task) throw new Error('Vazifa topilmadi');
+  if (!task.monthly) throw new Error('Bu oylik vazifa emas');
+  var cur = readMonthly_(empKey, dateKey).filter(function (m) { return m.no === taskNo; })[0];
+  var target = cur.date || dateKey;
+  var ce = canEditMonthly_(user, empKey, target, task);
+  if (!ce.ok) throw forbidden_(ce.reason);
+  if (op.type === 'mark') {
+    if (op.value && MONTHLY_MARKS.indexOf(op.value) < 0) throw new Error("Noto'g'ri belgi");
+    writeCell_(user, empKey, target, taskNo, { type: 'mark', value: op.value || 'none' });
+  } else {
+    if (!cur.date) throw new Error('Avval belgilang');
+    writeCell_(user, empKey, target, taskNo, { type: 'note', text: op.text });
+  }
+  invalidateReportCache_();
+  var res = readMonthly_(empKey, dateKey).filter(function (m) { return m.no === taskNo; })[0];
+  res.editable = true;
+  return res;
+}
+
+/**
+ * Oylik vazifalarning bo'sh kataklariga "Vazifa yo'q:" yozadi (fromKey..toKey dars kunlari).
+ * Faqat belgisi ham, izohi ham bo'sh kataklar to'ldiriladi — mavjud ma'lumotga tegilmaydi.
+ * @return to'ldirilgan kataklar soni
+ */
+function fillMonthlyNoTask_(fromKey, toKey) {
+  var n = 0, settings = getSettings_(true);
+  settings.employees.forEach(function (emp) {
+    var mt = emp.tasks.filter(function (t) { return t.monthly; });
+    if (!mt.length) return;
+    settings.quarters.forEach(function (q) {
+      if (!q.start || !q.end || q.end < fromKey || (toKey && q.start > toKey)) return;
+      var name = sheetNameFor_(emp.key, q.name), map = getSheetMap_(name, true);
+      if (!map) return;
+      var sh = ss_().getSheetByName(name), a1 = [];
+      map.forEach(function (b) {
+        var idx = [];
+        b.days.forEach(function (d, i) {
+          if (d && d >= fromKey && (!toKey || d <= toKey) && d >= q.start && d <= q.end && isoWeekday_(d) <= 5) idx.push(i);
+        });
+        if (!idx.length || !b.firstRow) return;
+        var vals = sh.getRange(b.firstRow, 1, b.lastRow - b.firstRow + 1, 13).getValues();
+        mt.forEach(function (t) {
+          var r = b.tasks[t.no]; if (!r) return;
+          var row = vals[r - b.firstRow];
+          if (String(row[1]).trim() !== String(t.no)) return;
+          idx.forEach(function (i) {
+            var mk = String(row[DAY_COLS[i].mark - 1] || '').trim(), nt = String(row[DAY_COLS[i].note - 1] || '').trim();
+            if (!mk && !nt) a1.push(colLetter_(DAY_COLS[i].note) + r);
+          });
+        });
+      });
+      if (a1.length) { sh.getRangeList(a1).setValue(NO_TASK_PREFIX); n += a1.length; }
+    });
+  });
+  if (n) { SpreadsheetApp.flush(); invalidateReportCache_(); }
+  return n;
+}
+
+/** Apps Script muharriridan BIR MARTA ishga tushiriladi: bugundan chorak oxirlarigacha bo'sh kataklarni to'ldiradi */
+function setupMonthly() {
+  var n = fillMonthlyNoTask_(todayKey_(), null);
+  console.log("Oylik vazifalar: " + n + " ta katakka \"Vazifa yo'q\" yozildi");
+  return n;
+}
+
+/** Ertalabki eslatma uchun: oy oxiriga ≤3 dars kuni qolganda belgilanmagan oylik vazifalar */
+function monthlyReminder_(empKey, today, L) {
+  var unmarked = readMonthly_(empKey, today).filter(function (m) { return !m.date; });
+  if (!unmarked.length) return '';
+  var left = schoolDaysLeftInMonth_(today);
+  if (left < 1 || left > 3) return '';
+  return T_(L, 'monthlyLeft', { n: left }) + '\n' + listTasks_(unmarked, 8, L);
+}
+
+/**
+ * Muharrirdan ishga tushiriladigan sinov: TEST nusxada (TEST_SPREADSHEET_ID yoki quyidagi standart ID)
+ * oylik vazifalarni to'ldiradi, bugungi kunda №8 ni belgilab, o'qib ko'radi. Haqiqiy jadvalga tegmaydi.
+ */
+function testMonthlyOnCopy() {
+  SS_ID_OVERRIDE_ = prop_('TEST_SPREADSHEET_ID', '1Suws5tW_u3KWTqQSxP67-QD0QR5fO3gLKukKBb7JaXc');
+  try {
+    var today = todayKey_(), out = [];
+    var emp = getSettings_(true).employees.filter(function (e) { return e.tasks.some(function (t) { return t.monthly; }); })[0];
+    out.push('Oylik: ' + emp.key + ' ' + JSON.stringify(emp.tasks.filter(function (t) { return t.monthly; }).map(function (t) { return t.no; })));
+    out.push('To\'ldirildi: ' + fillMonthlyNoTask_(today, null));
+    out.push('Qayta to\'ldirish: ' + fillMonthlyNoTask_(today, null));
+    var admin = { id: 'test', name: 'TEST', role: ROLE.ADMIN };
+    var no = emp.tasks.filter(function (t) { return t.monthly; })[0].no;
+    out.push('Belgi: ' + JSON.stringify(writeMonthly_(admin, emp.key, today, no, { type: 'mark', value: MARK.DONE })));
+    out.push('Izoh: ' + JSON.stringify(writeMonthly_(admin, emp.key, today, no, { type: 'note', text: 'Sinov izohi' })));
+    out.push('Oy holati: ' + JSON.stringify(readMonthly_(emp.key, today).map(function (m) { return [m.no, m.date, m.mark]; })));
+    out.push('Bugun (oyliksiz) jami: ' + dayStatus_(emp.key, today).total);
+    console.log(out.join('\n'));
+    return out.join('\n');
+  } finally { SS_ID_OVERRIDE_ = null; }
 }
 
 // ===== Users.gs =====
@@ -972,6 +1163,13 @@ function api_(body) {
         if (user.role === ROLE.ZAVUCH && user.employee === 'Direktor' && !t.joint) t.hidden = true;
       });
       if (user.role === ROLE.ZAVUCH && user.employee === 'Direktor') wk.tasks = wk.tasks.filter(function (t) { return !t.hidden; });
+      // Oylik vazifalar: oyda bir marta belgilanadi (kundalik ro'yxatda ko'rsatilmaydi)
+      var visible = {}; wk.tasks.forEach(function (t) { visible[t.no] = true; });
+      wk.monthly = readMonthly_(empKey, date).filter(function (m) { return visible[m.no]; });
+      wk.monthly.forEach(function (m) {
+        var ce = canEditMonthly_(user, empKey, m.date || date, m);
+        m.editable = ce.ok; if (!ce.ok) m.lock = ce.reason;
+      });
       wk.today = todayKey_();
       return wk;
     }
@@ -991,6 +1189,15 @@ function api_(body) {
       var st = writeCell_(user, emp, body.date, taskNo, op);
       invalidateReportCache_();
       return st;
+    }
+
+    case 'mMark':
+    case 'mNote': {
+      var memp = user.role === ROLE.ADMIN || user.employee === 'Direktor' ? body.employee : user.employee;
+      if (!memp) throw new Error('Xodim ko\'rsatilmagan');
+      if (!isKey_(body.date)) throw new Error("Sana noto'g'ri");
+      return writeMonthly_(user, memp, body.date, parseInt(body.taskNo, 10),
+        action === 'mMark' ? { type: 'mark', value: String(body.value || '') } : { type: 'note', text: String(body.text || '') });
     }
 
     case 'report': {
@@ -1073,7 +1280,7 @@ function dayStatus_(empKey, dateKey) {
   var res = { school: d < 5 && !!wk.days[d] && wk.days[d].school, total: 0, empty: [], incomplete: [] };
   if (!res.school) return res;
   wk.tasks.forEach(function (t) {
-    var c = t.cells[d]; if (!c) return;
+    var c = t.cells[d]; if (!c || t.monthly) return;
     res.total++;
     if (c.state === 'empty') res.empty.push(t);
     else if (c.state === 'incomplete') res.incomplete.push(t);
@@ -1308,6 +1515,9 @@ function tick() {
   var today = todayKey_(), now = nowHM_();
   var info = dayInfo_(today);
   if (!info.school) return;
+  if (markOnce_('fill_' + today)) {
+    try { fillMonthlyNoTask_(today, today); } catch (e) { console.error('fillMonthly', e && e.stack || e); }
+  }
   var times = prop_('REMIND_TIMES', '07:30,12:00,16:00').split(',').map(function (s) { return s.trim(); });
   times.forEach(function (t, i) {
     if (due_(now, t) && markOnce_('rem_' + today + '_' + t)) {
@@ -1350,7 +1560,7 @@ function earlierGaps_(empKey, today) {
   wk.days.forEach(function (d, i) {
     if (!d.school || d.date >= today) return;
     var empty = 0, inc = 0;
-    wk.tasks.forEach(function (t) { var c = t.cells[i]; if (!c) return; if (c.state === 'empty') empty++; else if (c.state === 'incomplete') inc++; });
+    wk.tasks.forEach(function (t) { var c = t.cells[i]; if (!c || t.monthly) return; if (c.state === 'empty') empty++; else if (c.state === 'incomplete') inc++; });
     if (empty || inc) out.push({ date: d.date, name: d.name, empty: empty, incomplete: inc });
   });
   return out;
@@ -1372,6 +1582,8 @@ function sendZavuchReminders_(kind, today) {
                      (g.empty && g.incomplete ? ', ' : '') + (g.incomplete ? T_(L, 'nNoNote', { n: g.incomplete }) : '');
             }).join('\n');
           }
+          var mrem = monthlyReminder_(u.employee, today, L);
+          if (mrem) text += '\n\n' + mrem;
         } else if (kind === 'midday') {
           if (!s.empty.length) return; // hammasi belgilangan — xabar yubormaymiz
           text = T_(L, 'midday', { n: s.empty.length }) + '\n' + listTasks_(s.empty, 8, L);
@@ -1420,7 +1632,7 @@ function weekSection_(hs, emp, monday, uptoKey, title, L) {
     var e = 0;
     wk.tasks.forEach(function (t) {
       var cell = t.cells[i]; if (!cell) return;
-      if (cell.state === 'empty') e++;
+      if (cell.state === 'empty' && !t.monthly) e++;
       if (cell.mark === MARK.FAIL && cell.text) fails.push('№' + t.no + ' (' + fmtDM_(d.date) + '): ' + cell.text);
     });
     if (e) { unmarkedDays++; unmarkedCells += e; }

@@ -16,7 +16,7 @@ function cacheGetJSON_(k) { var v = cache_().get(k); return v ? JSON.parse(v) : 
 function cachePutJSON_(k, obj, ttl) {
   try { cache_().put(k, JSON.stringify(obj), ttl); } catch (e) { /* 100KB dan katta bo'lsa keshlanmaydi */ }
 }
-function cacheKeySuffix_() { return prop_('SPREADSHEET_ID', '').slice(-10); }
+function cacheKeySuffix_() { return (SS_ID_OVERRIDE_ || prop_('SPREADSHEET_ID', '')).slice(-10); }
 
 /* ------------------------------------------------------------------ */
 /* Sozlamalar                                                          */
@@ -26,14 +26,14 @@ function cacheKeySuffix_() { return prop_('SPREADSHEET_ID', '').slice(-10); }
  * @return {{quarters: Array, employees: Array}}
  *  quarters:  [{name:'2-chorak', n:2, start:'2026-11-12', end:'2026-12-25'}]
  *  employees: [{key:'Lola', fullName:'Lola Kadirova', personalCount:20,
- *               tasks:[{no:1, name:'…', joint:false, partner:''}]}]
+ *               tasks:[{no:1, name:'…', joint:false, partner:'', monthly:false}]}]
  */
 function getSettings_(force) {
   var ck = 'settings_' + cacheKeySuffix_();
   if (!force) { var c = cacheGetJSON_(ck); if (c) return c; }
   var sh = ss_().getSheetByName(SHEET_SETTINGS);
   if (!sh) throw new Error("'" + SHEET_SETTINGS + "' varag'i topilmadi");
-  var v = sh.getRange(1, 1, sh.getLastRow(), 4).getDisplayValues();
+  var v = sh.getRange(1, 1, sh.getLastRow(), 5).getDisplayValues();
   var quarters = [], employees = [];
   for (var r = 0; r < v.length; r++) {
     var a = String(v[r][0]).trim();
@@ -55,7 +55,8 @@ function getSettings_(force) {
         if (!no || String(v[t][0]).trim() !== String(no)) break;
         emp.tasks.push({ no: no, name: String(v[t][1]).trim(),
                          joint: /^birgalik/i.test(String(v[t][2]).trim()),
-                         partner: String(v[t][3] || '').trim() });
+                         partner: String(v[t][3] || '').trim(),
+                         monthly: /oylik/i.test(String(v[t][4] || '')) }); // E ustuni: "Oylik" — oyda bir marta
       }
       employees.push(emp);
     }
@@ -232,7 +233,7 @@ function readWeek_(empKey, anchorKey) {
     });
   });
   var tasks = emp.tasks.map(function (t) {
-    return { no: t.no, name: t.name, joint: t.joint, partner: t.partner,
+    return { no: t.no, name: t.name, joint: t.joint, partner: t.partner, monthly: !!t.monthly,
              cells: days.map(function (day, d) { return day.school ? ((cells[t.no] || {})[d] || cellState_('', '')) : null; }) };
   });
   return { employee: emp.key, fullName: emp.fullName, monday: monday, days: days, tasks: tasks };

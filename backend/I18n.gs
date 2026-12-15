@@ -38,6 +38,7 @@ var TXT_ = {
     morning: '🌸 <b>Xayrli tong, {name}!</b>\nBugungi vazifalaringiz: <b>{n} ta</b>.',
     gapsTitle: "⚠️ Oldingi kunlarda to'liq bo'lmaganlar:", nUnmarked: '{n} ta belgilanmagan', nNoNote: '{n} ta izohsiz',
     midday: '⏰ Bugun hali <b>{n} ta</b> vazifa belgilanmagan:', evening: '🌇 <b>Kun yakuni</b>',
+    monthlyLeft: "📅 Oy tugashiga <b>{n} ta</b> ish kuni qoldi. Bu oy hali belgilanmagan oylik vazifalar:",
     unmarkedN: 'Belgilanmagan ({n}):', noNoteN: 'Izohsiz ({n}):', andMore: '… va yana {n} ta',
     // juma hisoboti
     repTitle: '📊 <b>Haftalik hisobot</b> — {d}', curWeek: 'Joriy hafta ({a}–{b})', prevWeek: "O'tgan hafta ({a}–{b})",
@@ -74,6 +75,7 @@ var TXT_ = {
     morning: '🌸 <b>Доброе утро, {name}!</b>\nЗадач на сегодня: <b>{n}</b>.',
     gapsTitle: '⚠️ Незавершённое за прошлые дни:', nUnmarked: 'не отмечено: {n}', nNoNote: 'без комментария: {n}',
     midday: '⏰ Сегодня ещё не отмечено задач: <b>{n}</b>', evening: '🌇 <b>Итоги дня</b>',
+    monthlyLeft: '📅 До конца месяца осталось рабочих дней: <b>{n}</b>. Ежемесячные задачи, ещё не отмеченные в этом месяце:',
     unmarkedN: 'Не отмечено ({n}):', noNoteN: 'Без комментария ({n}):', andMore: '… и ещё {n}',
     repTitle: '📊 <b>Еженедельный отчёт</b> — {d}', curWeek: 'Текущая неделя ({a}–{b})', prevWeek: 'Прошлая неделя ({a}–{b})',
     personal: 'личные', joint: 'совместные', noData: 'нет данных', unmarkedDays: 'дней без отметок: {n}', cells: ' ({n} ячеек)',

@@ -52,4 +52,6 @@ function requireProp_(key) {
   if (!v) throw new Error('Script Property yo\'q: ' + key);
   return v;
 }
-function ss_() { return SpreadsheetApp.openById(requireProp_('SPREADSHEET_ID')); }
+var SS_ID_OVERRIDE_ = null; // faqat muharrirdagi sinov funksiyalari uchun (masalan, TEST nusxada sinash)
+function ssId_() { return SS_ID_OVERRIDE_ || requireProp_('SPREADSHEET_ID'); }
+function ss_() { return SpreadsheetApp.openById(ssId_()); }

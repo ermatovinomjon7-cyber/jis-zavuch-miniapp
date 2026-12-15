@@ -199,7 +199,7 @@
       if (!d.school) { cls.push('off'); sub = '—'; }
       else {
         var tot = 0, marked = 0, full = 0;
-        w.tasks.forEach(function (t) { var c = t.cells[i]; if (!c) return; tot++; if (c.state !== 'empty') marked++; if (c.state === 'done') full++; });
+        w.tasks.forEach(function (t) { var c = t.cells[i]; if (!c || t.monthly) return; tot++; if (c.state !== 'empty') marked++; if (c.state === 'done') full++; });
         sub = marked + '/' + tot;
         if (tot && full === tot) cls.push('full');
       }
@@ -213,17 +213,110 @@
 
     $list.innerHTML = '';
     var me = S.me;
+    var daily = w.tasks.filter(function (t) { return !t.monthly; });
     if (me.role !== 'zavuch') {
       var empty = 0;
-      w.tasks.forEach(function (t) { var c = t.cells[di]; if (c && c.state === 'empty') empty++; });
+      daily.forEach(function (t) { var c = t.cells[di]; if (c && c.state === 'empty') empty++; });
       $list.appendChild(el('<div class="notice ' + (empty ? 'warn' : '') + '">' + (S.date === me.today ? tx('unmarkedToday') : tx('unmarkedThatDay')) +
-        ': <b>' + empty + '</b> / ' + w.tasks.length + '</div>'));
+        ': <b>' + empty + '</b> / ' + daily.length + '</div>'));
     }
-    var personal = w.tasks.filter(function (t) { return !t.joint; }), joint = w.tasks.filter(function (t) { return t.joint; });
+    var personal = daily.filter(function (t) { return !t.joint; }), joint = daily.filter(function (t) { return t.joint; });
     if (personal.length) $list.appendChild(el('<h2 class="section">' + tx('personalTasks') + '</h2>'));
     personal.forEach(function (t) { $list.appendChild(taskCard(w, t, di)); });
     if (joint.length) $list.appendChild(el('<h2 class="section">' + tx('jointTasks') + '</h2>'));
     joint.forEach(function (t) { $list.appendChild(taskCard(w, t, di)); });
+    if (w.monthly && w.monthly.length) $list.appendChild(monthlySection(w));
+  }
+
+  /* ---------------- Oylik vazifalar (oyda bir marta belgilanadi) ---------------- */
+  function monthlySection(w) {
+    var marked = w.monthly.filter(function (m) { return m.date; }).length;
+    var mon = tx('months')[+S.date.slice(5, 7) - 1];
+    var box = el('<details class="monthly"' + (S.monthlyOpen ? ' open' : '') + '><summary><span class="t">📅 ' + tx('monthlyTasks') + '</span>' +
+      '<span class="cnt' + (marked === w.monthly.length ? ' all' : '') + '">' + esc(mon) + ': ' + marked + '/' + w.monthly.length + '</span></summary>' +
+      '<div class="legend mhint">' + tx('monthlyHint') + '</div></details>');
+    box.addEventListener('toggle', function () { S.monthlyOpen = box.open; });
+    w.monthly.forEach(function (m) { box.appendChild(monthlyCard(w, m)); });
+    return box;
+  }
+  function monthlyChip(m) {
+    if (!m.date) return '<span class="chip empty">' + tx('monthNotMarked') + '</span>';
+    return (m.mark === M.OK ? '<span class="chip ok">✓ ' + tx('done') + '</span>' : m.mark === M.FAIL ? '<span class="chip fail">✗ ' + tx('fail') + '</span>' : '<span class="chip part">' + esc(m.mark) + '</span>') +
+      ' <span class="mdate">' + tx('markedOn') + ' ' + dmy(m.date) + '</span>';
+  }
+  function monthlyCard(w, m) {
+    var st = !m.date ? 'empty' : (m.text ? 'done' : 'incomplete');
+    var card = el('<div class="task ' + st + '"></div>');
+    var html = '<div class="head"><div class="no">' + m.no + '</div><div class="name">' + esc(I.name(m.name)) + '</div></div>' +
+      '<div class="ro-mark mstate">' + monthlyChip(m) + '</div>';
+    if (m.editable) {
+      html += '<div class="marks two">' +
+        '<button class="m-ok' + (m.mark === M.OK ? ' on' : '') + '" data-v="' + M.OK + '"><span class="sym">✓</span>' + tx('done') + '</button>' +
+        '<button class="m-fail' + (m.mark === M.FAIL ? ' on' : '') + '" data-v="' + M.FAIL + '"><span class="sym">✗</span>' + tx('fail') + '</button></div>' +
+        '<div class="note"><textarea rows="1" placeholder="' + esc(m.date ? tx('notePh') : tx('markFirst')) + '"' + (m.date ? '' : ' disabled') + '>' + esc(m.text) + '</textarea></div>' +
+        '<div class="status"></div>';
+    } else {
+      html += (m.text ? '<div class="note"><div class="ro">' + esc(m.text) + '</div></div>' : '') +
+        (m.lock && S.me.role !== 'viewer' ? '<div class="lock">🔒 ' + esc(I.srv(m.lock)) + '</div>' : '');
+    }
+    card.innerHTML = html;
+    if (m.editable) wireMonthly(card, w, m);
+    return card;
+  }
+  function replaceMonthly(w, m, card) {
+    var i = w.monthly.findIndex(function (x) { return x.no === m.no; });
+    w.monthly[i] = m;
+    var nc = monthlyCard(w, m); card.replaceWith(nc);
+    var box = nc.closest('details'); if (box) {
+      var marked = w.monthly.filter(function (x) { return x.date; }).length, cnt = box.querySelector('.cnt');
+      cnt.textContent = cnt.textContent.replace(/\d+\/\d+$/, marked + '/' + w.monthly.length);
+      cnt.classList.toggle('all', marked === w.monthly.length);
+    }
+    return nc;
+  }
+  function wireMonthly(card, w, m) {
+    var emp = w.employee, date = S.date;
+    card.querySelector('.marks').onclick = function (e) {
+      var b = e.target.closest('button'); if (!b) return;
+      var value = m.mark === b.dataset.v ? '' : b.dataset.v; // qayta bosish — belgini olib tashlash
+      card.querySelectorAll('.marks button').forEach(function (x) { x.disabled = true; x.classList.toggle('on', x.dataset.v === value); });
+      haptic(value ? 'medium' : 'light');
+      var send = function () {
+        setStatus(card, tx('saving')); S.saving++;
+        api('mMark', { employee: emp, date: date, taskNo: m.no, value: value }).then(function (res) {
+          var nc = replaceMonthly(w, res, card);
+          setStatus(nc, tx('saved') + (res.date && !res.text ? tx('writeNote') : ''));
+        }).catch(function (err) {
+          card.querySelectorAll('.marks button').forEach(function (x) { x.disabled = false; x.classList.toggle('on', x.dataset.v === m.mark); });
+          setStatus(card, tx('notSaved') + err.message, true, send);
+          try { tg.HapticFeedback.notificationOccurred('error'); } catch (x) {}
+        }).finally(function () { S.saving--; });
+      };
+      send();
+    };
+    var ta = card.querySelector('textarea'), tkey = 'm' + emp + m.no;
+    var autoGrow = function () { ta.style.height = 'auto'; ta.style.height = Math.min(ta.scrollHeight + 2, 220) + 'px'; };
+    setTimeout(autoGrow, 0);
+    var saved = m.text;
+    var flush = function () {
+      clearTimeout(S.noteTimers[tkey]); delete S.noteTimers[tkey];
+      var text = ta.value.trim(); if (text === saved) return;
+      var sendNote = function () {
+        setStatus(card, tx('saving')); S.saving++;
+        api('mNote', { employee: emp, date: date, taskNo: m.no, text: text }).then(function (res) {
+          saved = res.text; m.text = res.text;
+          card.className = 'task ' + (!res.date ? 'empty' : (res.text ? 'done' : 'incomplete'));
+          setStatus(card, tx('saved'));
+        }).catch(function (err) { setStatus(card, tx('noteNotSaved') + err.message, true, sendNote); })
+          .finally(function () { S.saving--; });
+      };
+      sendNote();
+    };
+    ta.addEventListener('input', function () {
+      autoGrow(); setStatus(card, tx('typing'));
+      clearTimeout(S.noteTimers[tkey]); S.noteTimers[tkey] = setTimeout(flush, NOTE_DEBOUNCE);
+    });
+    ta.addEventListener('blur', flush);
   }
 
   function markLabel(c) {
@@ -282,7 +375,7 @@
     w.days.forEach(function (d, i) {
       var b = $week.children[i]; if (!b || !d.school) return;
       var tot = 0, marked = 0, full = 0;
-      w.tasks.forEach(function (t) { var c = t.cells[i]; if (!c) return; tot++; if (c.state !== 'empty') marked++; if (c.state === 'done') full++; });
+      w.tasks.forEach(function (t) { var c = t.cells[i]; if (!c || t.monthly) return; tot++; if (c.state !== 'empty') marked++; if (c.state === 'done') full++; });
       b.querySelector('b').textContent = marked + '/' + tot;
       b.classList.toggle('full', tot > 0 && full === tot);
     });
@@ -348,9 +441,9 @@
     if (document.hidden || S.saving > 0 || Object.keys(S.noteTimers).length) return;
     var ae = document.activeElement; if (ae && ae.tagName === 'TEXTAREA') return;
     if (S.tab === 'daily') {
-      var k = weekKey(S.emp, S.date), old = JSON.stringify(S.weeks[k] && S.weeks[k].tasks);
+      var k = weekKey(S.emp, S.date), snap = function (x) { return JSON.stringify(x && [x.tasks, x.monthly]); }, old = snap(S.weeks[k]);
       loadWeek(true).then(function (w) {
-        if (weekKey(S.emp, S.date) === k && JSON.stringify(w.tasks) !== old && S.tab === 'daily') drawDay(w);
+        if (weekKey(S.emp, S.date) === k && snap(w) !== old && S.tab === 'daily') drawDay(w);
       }).catch(function () {});
     }
   }

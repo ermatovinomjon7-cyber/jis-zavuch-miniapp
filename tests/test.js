@@ -1,6 +1,6 @@
 const fs=require('fs'), crypto=require('crypto'), vm=require('vm');
 const dir=require('path').join(__dirname,'../backend/');
-const code=['Config','I18n','Dates','Sheets','Users','Report','Api','Bot','Reminders','Setup'].map(f=>fs.readFileSync(dir+f+'.gs','utf8')).join('\n');
+const code=['Config','I18n','Dates','Sheets','Monthly','Users','Report','Api','Bot','Reminders','Setup'].map(f=>fs.readFileSync(dir+f+'.gs','utf8')).join('\n');
 const TOKEN='123:TESTTOKEN';
 const props={BOT_TOKEN:TOKEN,SPREADSHEET_ID:'x'};
 function fmt(d,tz,p){ // minimal formatter in tz
@@ -25,7 +25,7 @@ function buildSheet(nPersonal,nJoint,weeks,firstMonday){
   return rows.map(r=>{const a=r.slice();while(a.length<18)a.push('');return a;});
 }
 const sheets={
- 'Sozlamalar':[['Sozlamalar'],[],[],[],['Chorak','Boshlanish','Tugash','Haftalar soni'],['2-chorak','12.11.2026','25.12.2026','7'],['3-chorak','11.01.2027','31.03.2027','12'],['4-chorak','01.04.2027','23.06.2027','13'],[],['Xodim','Lola Kadirova','Shaxsiy vazifalar:','2'],['Yo'],['№','Vazifa','Turi','Hamkor'],['1','A','Shaxsiy'],['2','B','Shaxsiy'],['3','Kam','Birgalikda','Direktor, Guli Xasanova'],[],['Xodim','Guli Xasanova','Shaxsiy vazifalar:','1'],['Yo'],['№','Vazifa','Turi','Hamkor'],['1','C','Shaxsiy'],['2','Kam','Birgalikda','Direktor, Lola Kadirova']].map(r=>{while(r.length<4)r.push('');return r;}),
+ 'Sozlamalar':[['Sozlamalar'],[],[],[],['Chorak','Boshlanish','Tugash','Haftalar soni'],['2-chorak','12.11.2026','25.12.2026','7'],['3-chorak','11.01.2027','31.03.2027','12'],['4-chorak','01.04.2027','23.06.2027','13'],[],['Xodim','Lola Kadirova','Shaxsiy vazifalar:','2'],['Yo'],['№','Vazifa','Turi','Hamkor'],['1','A','Shaxsiy'],['2','B','Shaxsiy','','Oylik'],['3','Kam','Birgalikda','Direktor, Guli Xasanova'],[],['Xodim','Guli Xasanova','Shaxsiy vazifalar:','1'],['Yo'],['№','Vazifa','Turi','Hamkor'],['1','C','Shaxsiy'],['2','Kam','Birgalikda','Direktor, Lola Kadirova']].map(r=>{while(r.length<5)r.push('');return r;}),
  'Jurnal':[['vaqt']], 'Lola 2-chorak':buildSheet(2,1,7,'2026-11-09'),'Lola 3-chorak':buildSheet(2,1,12,'2027-01-11'),'Lola 4-chorak':buildSheet(2,1,13,'2027-03-29'),
  'Guli 2-chorak':buildSheet(1,1,7,'2026-11-09'),'Guli 3-chorak':buildSheet(1,1,12,'2027-01-11'),'Guli 4-chorak':buildSheet(1,1,13,'2027-03-29'),
 };
@@ -41,7 +41,7 @@ const ctx={console,JSON,Math,Date,Object,String,Number,parseInt,isNaN,Error,deco
  PropertiesService:{getScriptProperties:()=>({getProperty:k=>props[k]??null,setProperty:(k,v)=>props[k]=v,deleteProperty:k=>delete props[k],getProperties:()=>props})},
  CacheService:{getScriptCache:()=>({get:()=>null,put:()=>{},removeAll:()=>{}})},
  LockService:{getScriptLock:()=>({waitLock(){},releaseLock(){}})},
- SpreadsheetApp:{openById:()=>({getSheetByName:n=>sheets[n]?{getLastRow:()=>sheets[n].length,getRange:(r,c,nr,nc)=>mkRange(n,r,c,nr||1,nc||1),appendRow:()=>{}}:null,getNumSheets:()=>8,insertSheet:()=>({getRange:()=>mkRange('x',1,1,1,1),setFrozenRows(){}})}),flush(){}},
+ SpreadsheetApp:{openById:()=>({getSheetByName:n=>sheets[n]?{getLastRow:()=>sheets[n].length,getRange:(r,c,nr,nc)=>mkRange(n,r,c,nr||1,nc||1),getRangeList:a=>({setValue:v=>a.forEach(x=>{const m=x.match(/^([A-Z]+)(\d+)$/);const col=m[1].charCodeAt(0)-64;sheets[n][+m[2]-1][col-1]=v;writes.push([n,+m[2],col,v]);})}),appendRow:()=>{}}:null,getNumSheets:()=>8,insertSheet:()=>({getRange:()=>mkRange('x',1,1,1,1),setFrozenRows(){}})}),flush(){}},
  Utilities:{formatDate:(d,tz,p)=>fmt(d,tz,p),getUuid:()=>crypto.randomUUID(),newBlob:s=>({getBytes:()=>Array.from(Buffer.from(s))}),
    computeHmacSha256Signature:(v,k)=>Array.from(crypto.createHmac('sha256',Buffer.from(k)).update(Buffer.from(v)).digest()).map(b=>b>127?b-256:b)},
 };
@@ -77,6 +77,27 @@ ok(ce(user,'Guli','2026-12-02')===false,'Lola cannot edit Guli');
 ok(ce({role:'viewer'},'Lola','2026-12-02')===false,'viewer cannot edit');
 ok(ce({role:'admin'},'Lola','2026-11-27')===true,'admin edits last week');
 ok(ce({role:'admin'},'Lola','2026-11-10')===false,'gray day not editable even for admin');
+// ---------------- oylik vazifalar ----------------
+ok(R("getEmployee_('Lola').tasks[1].monthly")===true && R("getEmployee_('Lola').tasks[0].monthly")===false,'monthly flag from Sozlamalar E');
+const wN=writes.length; const filled=R("fillMonthlyNoTask_('2026-12-01',null)");
+ok(filled>0 && writes.slice(wN).every(w=>w[3]==="Vazifa yo'q:" && [5,7,9,11,13].includes(w[2])),'fill writes only note cols with prefix ('+filled+')');
+const cellAt=(d,n)=>R(`(function(){var l=locateCell_('Lola','${d}',${n});var v=l.sheet.getRange(l.row,l.markCol,1,2).getDisplayValues()[0];return cellState_(v[0],v[1]);})()`);
+ok(cellAt('2026-12-02',2).noTask===true,'Wed 02.12 task2 is Vazifa yo\'q');
+ok(R("fillMonthlyNoTask_('2026-12-01',null)")===0,'fill idempotent');
+let mm=R("readMonthly_('Lola','2026-12-03')"); ok(mm.length===1&&mm[0].no===2&&mm[0].date===null,'monthly unmarked');
+st=R("writeMonthly_(__u,'Lola','2026-12-02',2,{type:'mark',value:'✓'})"); ok(st.date==='2026-12-02'&&st.mark==='✓','monthly marked on selected day');
+st=R("writeMonthly_(__u,'Lola','2026-12-03',2,{type:'note',text:'trening'})"); ok(st.date==='2026-12-02'&&st.text==='trening','note goes to marked day');
+st=R("writeMonthly_(__u,'Lola','2026-12-03',2,{type:'mark',value:'✗'})"); ok(st.date==='2026-12-02'&&st.mark==='✗'&&st.text==='trening','change edits same day');
+ok(cellAt('2026-12-03',2).mark===''&&cellAt('2026-12-03',2).noTask,'other day untouched');
+let thr=''; try{R("writeMonthly_(__u,'Lola','2026-12-03',1,{type:'mark',value:'✓'})")}catch(e){thr=e.message}; ok(/oylik vazifa emas/.test(thr),'non-monthly rejected');
+thr=''; try{R("writeMonthly_(__u,'Lola','2026-12-03',2,{type:'mark',value:'◯'})")}catch(e){thr=e.message}; ok(/belgi/.test(thr),'◯ rejected for monthly');
+ctx.__x={role:'zavuch',employee:'Lola'}; ok(R("canEditMonthly_(__x,'Lola','2026-12-01',{})").ok===true,'zavuch edits monthly earlier this month (prev week ok)');
+ok(R("canEditMonthly_(__x,'Lola','2026-11-27',{})").ok===false,'zavuch cannot edit last month');
+ok(R("dayStatus_('Lola','2026-12-03').total")===2,'dayStatus excludes monthly');
+st=R("writeMonthly_(__u,'Lola','2026-12-03',2,{type:'mark',value:''})"); ok(st.date===null,'clear -> unmarked');
+ok(cellAt('2026-12-02',2).note==="Vazifa yo'q: trening",'cleared cell back to Vazifa yo\'q');
+ok(R("schoolDaysLeftInMonth_('2026-12-23')")===3 && R("schoolDaysLeftInMonth_('2026-12-22')")===4,'school days left (quarter ends 25.12)');
+ok(/oylik/.test(R("monthlyReminder_('Lola','2026-12-23','uz')")) && R("monthlyReminder_('Lola','2026-12-22','uz')")==='','monthly reminder only last 3 school days');
 // initData
 const user_={id:42,first_name:'Ali'}; const params={auth_date:String(Math.floor(Date.now()/1000)),query_id:'q',user:JSON.stringify(user_)};
 const dcs=Object.keys(params).sort().map(k=>k+'='+params[k]).join('\n');
